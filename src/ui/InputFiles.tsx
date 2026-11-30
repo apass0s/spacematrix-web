@@ -1,38 +1,35 @@
+// What was read from each file: counts, units (with warnings), entities, and a layer filter
+// (shown when a file has more than one layer; excluded layers are left out of the cleaning).
 import { ROLES, type RawDataset, type Role } from '../dxf/dataset';
 import { fmt, t } from '../i18n';
-import { hiddenLayers, visibleRoles } from '../store/app';
-
-const SWATCH: Record<Role, string> = { lots: '#ece7d9', buildings: '#4b5060', internal: '#d0621b', external: '#b3261e' };
+import { excludedLayers, runClean } from '../store/app';
 
 function toggleLayer(role: Role, layer: string) {
-  const cur = hiddenLayers.value[role] ?? [];
-  hiddenLayers.value = { ...hiddenLayers.value, [role]: cur.includes(layer) ? cur.filter((l) => l !== layer) : [...cur, layer] };
+  const cur = excludedLayers.value[role] ?? [];
+  excludedLayers.value = { ...excludedLayers.value, [role]: cur.includes(layer) ? cur.filter((l) => l !== layer) : [...cur, layer] };
+  void runClean();
 }
 
-export function RawSidebar({ ds }: { ds: RawDataset }) {
+export function InputFiles({ ds }: { ds: RawDataset }) {
+  const nWarn = ROLES.reduce((s, r) => s + (ds.roles[r]?.warnings.length ?? 0), 0);
   return (
-    <aside class="sidebar" aria-label={t('raw.title')}>
-      <h2>{t('raw.title')}</h2>
-      <p class="note small">{t('raw.phaseNote')}</p>
+    <details class="card">
+      <summary>
+        <strong>{t('input.title')}</strong> {nWarn > 0 && <span class="badge warn">{t('input.warnings', { count: nWarn })}</span>}
+      </summary>
       {ROLES.map((role) => {
         const r = ds.roles[role];
         if (!r) return null;
         const layers = Object.entries(r.layers);
-        const hidden = hiddenLayers.value[role] ?? [];
+        const excl = excludedLayers.value[role] ?? [];
         return (
-          <section class="card" key={role}>
-            <h3>
-              <label class="inline">
-                <input
-                  type="checkbox"
-                  checked={visibleRoles.value[role]}
-                  onChange={() => (visibleRoles.value = { ...visibleRoles.value, [role]: !visibleRoles.value[role] })}
-                />
-                <span class="swatch" style={{ background: SWATCH[role] }} aria-hidden="true" />
-                {t(`role.${role}`)}
-              </label>
-            </h3>
+          <section class="input-file" key={role}>
+            <h3>{t(`role.${role}`)}</h3>
             <dl class="kv small">
+              <dt>{t('raw.file')}</dt>
+              <dd>
+                {r.fileName} ({r.version ?? '—'})
+              </dd>
               <dt>{t('raw.features')}</dt>
               <dd>{fmt(r.stats.count, 0)}</dd>
               {r.stats.area > 0 && (
@@ -53,10 +50,6 @@ export function RawSidebar({ ds }: { ds: RawDataset }) {
                   .map(([k, v]) => `${k} ${v}`)
                   .join(', ')}
               </dd>
-              <dt>{t('raw.version')}</dt>
-              <dd>
-                {r.version ?? '—'} · <span title={r.fileName}>{r.fileName}</span>
-              </dd>
               <dt>{t('raw.units')}</dt>
               <dd>{t('raw.unitsDeclared', { declared: r.units.declared, used: r.units.unit })}</dd>
             </dl>
@@ -65,7 +58,7 @@ export function RawSidebar({ ds }: { ds: RawDataset }) {
                 <legend>{t('raw.layerFilter')}</legend>
                 {layers.map(([name, n]) => (
                   <label class="inline" key={name}>
-                    <input type="checkbox" checked={!hidden.includes(name)} onChange={() => toggleLayer(role, name)} />
+                    <input type="checkbox" checked={!excl.includes(name)} onChange={() => toggleLayer(role, name)} />
                     {name} ({n})
                   </label>
                 ))}
@@ -91,6 +84,6 @@ export function RawSidebar({ ds }: { ds: RawDataset }) {
       <p class="small muted">
         {t('raw.origin')}: E {fmt(ds.origin[0], 0)} · N {fmt(ds.origin[1], 0)}
       </p>
-    </aside>
+    </details>
   );
 }

@@ -1,15 +1,18 @@
 import { t } from './i18n';
-import { busy, dataset, errorMsg } from './store/app';
+import { busy, dataset, errorMsg, result, step } from './store/app';
 import { Header } from './ui/Header';
-import { RawSidebar } from './ui/RawSidebar';
+import { MainScreen } from './ui/MainScreen';
+import { ReportScreen } from './ui/ReportScreen';
 import { UploadScreen } from './ui/UploadScreen';
-import { RawMap } from './views/RawMap';
 
 export function App() {
-  const ds = dataset.value;
   const err = errorMsg.value;
+  const r = result.value;
   return (
     <div class="app">
+      <a class="skip-link" href="#main">
+        {t('a11y.skip')}
+      </a>
       <Header />
       {err && (
         <div class="banner error" role="alert">
@@ -28,11 +31,10 @@ export function App() {
           <span class="spinner" aria-hidden="true" /> {t(busy.value)}
         </div>
       )}
-      {ds ? (
-        <main class="workspace" id="main">
-          <RawSidebar ds={ds} />
-          <RawMap ds={ds} />
-        </main>
+      {step.value === 'report' && r && dataset.value ? (
+        <ReportScreen r={r} />
+      ) : step.value === 'main' && r ? (
+        <MainScreen r={r} />
       ) : (
         <UploadScreen />
       )}

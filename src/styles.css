@@ -392,3 +392,178 @@ select {
     max-height: 40vh;
   }
 }
+
+/* ---- Phase 2: report & main screens ---- */
+.h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.3rem;
+}
+.h3 {
+  font-size: 0.95rem;
+  margin: 0 0 0.4rem;
+}
+.row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.skip-link {
+  position: absolute;
+  left: -999px;
+  top: 0;
+  background: var(--panel);
+  padding: 0.4rem 0.8rem;
+  z-index: 10;
+}
+.skip-link:focus {
+  left: 0.5rem;
+}
+.workspace:has(.report) {
+  grid-template-columns: 400px 1fr;
+}
+.map-col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.map-col .map-wrap {
+  flex: 1;
+}
+.layer-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.9rem;
+  margin: 0;
+  padding: 0.35rem 0.75rem;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  font-size: 0.85rem;
+}
+.layer-toggles legend {
+  float: left;
+  font-weight: 600;
+  margin-right: 0.4rem;
+}
+.legend-net {
+  margin: 0 0 0 auto;
+}
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  vertical-align: -1px;
+  flex: none;
+}
+table.types {
+  width: 100%;
+  border-collapse: collapse;
+}
+table.types th,
+table.types td {
+  padding: 0.2rem 0.3rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+table.types .num {
+  text-align: right;
+  white-space: nowrap;
+}
+ol.fixes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.fix-row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: baseline;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  padding: 0.3rem 0.2rem;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.fix-row:hover:not(:disabled) {
+  background: var(--info-bg);
+}
+.fix-row.selected {
+  background: #dbe8fb;
+  outline: 2px solid #0057d9;
+}
+.fix-row:disabled {
+  cursor: default;
+}
+.fix-id {
+  font-family: ui-monospace, monospace;
+  color: var(--muted);
+}
+.params {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+.param {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+.param input[type='number'] {
+  width: 5.5rem;
+  font: inherit;
+  padding: 0.2rem 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.param .unit {
+  width: 1.6rem;
+  color: var(--muted);
+}
+.param select {
+  max-width: 13rem;
+}
+details.card > summary {
+  cursor: pointer;
+}
+.sticky-actions {
+  position: sticky;
+  bottom: -0.75rem;
+  background: var(--panel);
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--border);
+}
+.badge.warn {
+  color: var(--warn-text);
+  background: var(--warn-bg);
+  padding: 0 0.4rem;
+  border-radius: 999px;
+}
+.input-file {
+  border-top: 1px solid var(--border);
+  padding-top: 0.4rem;
+  margin-top: 0.4rem;
+}
+.input-file h3 {
+  font-size: 0.9rem;
+}
+@media (max-width: 760px) {
+  .workspace:has(.report) {
+    grid-template-columns: 1fr;
+  }
+  .map-col {
+    min-height: 60vh;
+  }
+}

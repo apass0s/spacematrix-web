@@ -7,6 +7,28 @@ export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
   plugins: [preact()],
   worker: { format: 'es' },
+  // Pre-bundle the worker's dependencies so the dev server does not reload the page when the worker
+  // first imports them (that reload wiped the upload form).
+  optimizeDeps: {
+    include: [
+      'polygon-clipping',
+      'flatbush',
+      'comlink',
+      ...[
+        'algorithm/InteriorPointArea',
+        'geom/Coordinate',
+        'geom/GeometryFactory',
+        'geom/PrecisionModel',
+        'operation/buffer/BufferOp',
+        'operation/buffer/BufferParameters',
+        'operation/distance/DistanceOp',
+        'operation/polygonize/Polygonizer',
+        'operation/union/UnaryUnionOp',
+        'operation/valid/IsValidOp',
+        'simplify/DouglasPeuckerSimplifier',
+      ].map((m) => `jsts/org/locationtech/jts/${m}.js`),
+    ],
+  },
   build: { target: 'es2022', sourcemap: true },
   test: {
     include: ['tests/**/*.test.ts'],

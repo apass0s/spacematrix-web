@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { guessRole, ROLES, type FileInput, type Role } from '../dxf/dataset';
 import type { UnitChoice } from '../dxf/units';
 import { t } from '../i18n';
-import { busy, dataset, errorMsg } from '../store/app';
+import { busy, dataset, errorMsg, runClean } from '../store/app';
 import { pipeline } from '../worker/client';
 
 interface Slot {
@@ -37,6 +37,8 @@ export async function runParse(inputs: FileInput[]) {
   } finally {
     busy.value = null;
   }
+  // cleaning runs automatically after upload (PROMPT §4)
+  if (dataset.value) await runClean();
 }
 
 export function UploadScreen() {

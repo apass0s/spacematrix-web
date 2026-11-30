@@ -1,5 +1,5 @@
 import { LANGS, lang, setLang, t, type Lang } from '../i18n';
-import { dataset, resetAnalysis, scenario, type Scenario } from '../store/app';
+import { resetAnalysis, result, scenario, step, type Scenario } from '../store/app';
 
 export function Header() {
   const soon = t('header.comingSoon');
@@ -27,12 +27,20 @@ export function Header() {
             </option>
           </select>
         </label>
-        {dataset.value && (
+        {result.value && (
           <button class="btn ghost" onClick={resetAnalysis}>
             {t('header.newAnalysis')}
           </button>
         )}
-        {(['header.project', 'header.corrections', 'header.settings', 'header.about'] as const).map((k) => (
+        <button
+          class={`btn ${step.value === 'report' ? 'active' : 'ghost'}`}
+          disabled={!result.value}
+          aria-pressed={step.value === 'report'}
+          onClick={() => (step.value = step.value === 'report' ? 'main' : 'report')}
+        >
+          {t('header.corrections')}
+        </button>
+        {(['header.project', 'header.settings', 'header.about'] as const).map((k) => (
           <button class="btn ghost" disabled title={soon} key={k}>
             {t(k)}
           </button>
