@@ -4,6 +4,7 @@ import type { UnitChoice } from '../dxf/units';
 import { t } from '../i18n';
 import { busy, dataset, errorMsg, runClean } from '../store/app';
 import { pipeline } from '../worker/client';
+import { focused, resetHeights, selectedBuildings } from '../store/analysis';
 
 interface Slot {
   file: File;
@@ -30,8 +31,12 @@ export async function runParse(inputs: FileInput[]) {
   errorMsg.value = null;
   try {
     const r = await pipeline().parse(inputs);
-    if (r.ok) dataset.value = r.data;
-    else errorMsg.value = r.error;
+    if (r.ok) {
+      dataset.value = r.data;
+      resetHeights();
+      selectedBuildings.value = [];
+      focused.value = null;
+    } else errorMsg.value = r.error;
   } catch (e) {
     errorMsg.value = { code: 'error.generic', params: { detail: String(e) } };
   } finally {

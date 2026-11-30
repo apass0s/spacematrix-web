@@ -18,6 +18,8 @@ export interface MapFeature {
   /** Per-feature colour overrides. */
   fill?: string;
   stroke?: string;
+  /** Dash pattern in screen pixels (overrides the layer's). */
+  dash?: number[];
   /** Tooltip lines (already translated). */
   tip: () => string[];
 }
@@ -57,21 +59,29 @@ export interface MapViewProps {
   bbox: BBox;
   /** Layer ids currently shown. */
   visible: Record<string, boolean>;
-  /** Feature key to highlight. */
-  highlight?: string | null;
+  /** Feature key(s) to highlight (selection). */
+  highlight?: string | string[] | null;
   /** Point to centre the view on (changes trigger an animated pan/zoom). */
   focus?: { at: Pt; seq: number } | null;
-  onPick?: (key: string | null) => void;
+  /** Click on a feature (null = empty space). `add` = Shift/Ctrl/Cmd held. */
+  onPick?: (key: string | null, add: boolean) => void;
+  /** Interaction tool: pan (default), box or lasso selection. */
+  tool?: 'pan' | 'box' | 'lasso';
+  /** Area drawn with the box/lasso tool, in world coordinates. */
+  onArea?: (poly: Pt[], add: boolean) => void;
   label?: string;
 }
 
-export function MapView({ layers, bbox, visible, highlight, focus, onPick, label }: MapViewProps) {
+export function MapView({ layers, bbox, visible, highlight, focus, onPick, tool = 'pan', onArea, label }: MapViewProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tRef = useRef<ZoomTransform>(zoomIdentity);
   const zoomRef = useRef<ZoomBehavior<HTMLCanvasElement, unknown> | null>(null);
   const hoverRef = useRef<Built | null>(null);
   const [tip, setTip] = useState<{ x: number; y: number; lines: string[] } | null>(null);
+  const [area, setArea] = useState<Pt[] | null>(null); // screen coordinates while drawing
+  const toolRef = useRef(tool);
+  toolRef.current = tool;
 
   const built = useMemo(() => {
     const out: Built[] = [];
@@ -106,6 +116,10 @@ export function MapView({ layers, bbox, visible, highlight, focus, onPick, label
   const hlRef = useRef(highlight);
   hlRef.current = highlight;
 
+  // Event handlers registered once (zoom, resize) must call the *latest* draw, which closes over the
+  // current layers; calling a stale draw repainted old colours while panning.
+  const drawRef = useRef<() => void>(() => {});
+  const redraw = () => requestAnimationFrame(() => drawRef.current());
   const draw = () => {
     const c = canvasRef.current;
     if (!c) return;
@@ -147,15 +161,18 @@ export function MapView({ layers, bbox, visible, highlight, focus, onPick, label
         if (st.width > 0) {
           ctx.strokeStyle = b.f.stroke ?? st.stroke;
           ctx.lineWidth = st.width / tr.k;
-          ctx.setLineDash(st.dash ? st.dash.map((d) => d / tr.k) : []);
+          const dash = b.f.dash ?? st.dash;
+          ctx.setLineDash(dash ? dash.map((d) => d / tr.k) : []);
           ctx.stroke(b.path!);
           ctx.setLineDash([]);
         }
       }
     }
     // highlight (selected) and hover
+    const hl = hlRef.current;
+    const hlKeys = hl === null || hl === undefined ? [] : Array.isArray(hl) ? hl : [hl];
     for (const [b, color, wpx] of [
-      [hlRef.current ? byKey.get(hlRef.current) : undefined, '#0057d9', 3.5],
+      ...hlKeys.map((k) => [byKey.get(k), '#0057d9', 3] as const),
       [hoverRef.current, '#ffb000', 3],
     ] as [Built | undefined | null, string, number][]) {
       if (!b || !visRef.current[b.layer.id]) continue;
@@ -229,9 +246,11 @@ export function MapView({ layers, bbox, visible, highlight, focus, onPick, label
     const wrap = wrapRef.current!;
     const z = d3zoom<HTMLCanvasElement, unknown>()
       .scaleExtent([1e-3, 1e3])
+      // with a selection tool active, dragging draws the area; the wheel still zooms
+      .filter((ev: Event) => ev.type === 'wheel' || (toolRef.current === 'pan' && !(ev as MouseEvent).button))
       .on('zoom', (ev: { transform: ZoomTransform }) => {
         tRef.current = ev.transform;
-        requestAnimationFrame(draw);
+        redraw();
       });
     zoomRef.current = z;
     select(c).call(z).on('dblclick.zoom', null);
@@ -244,7 +263,7 @@ export function MapView({ layers, bbox, visible, highlight, focus, onPick, label
         first = false;
         fit(false);
       }
-      draw();
+      drawRef.current();
     };
     const ro = new ResizeObserver(resize);
     ro.observe(wrap);
@@ -256,7 +275,8 @@ export function MapView({ layers, bbox, visible, highlight, focus, onPick, label
     // re-fit only when the extent changes
   }, [bbox.minX, bbox.minY, bbox.maxX, bbox.maxY]);
 
-  // redraw on any prop change
+  // keep the latest draw for the handlers, and redraw on any prop change
+  drawRef.current = draw;
   useEffect(() => {
     draw();
   });
@@ -294,22 +314,50 @@ export function MapView({ layers, bbox, visible, highlight, focus, onPick, label
   };
 
   const onMove = (e: PointerEvent) => {
+    if (area) {
+      const p = local(e);
+      setArea(toolRef.current === 'box' ? [area[0]!, p] : [...area, p]);
+      return;
+    }
     const rect = canvasRef.current!.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
     const hit = pick(sx, sy);
     if (hit !== hoverRef.current) {
       hoverRef.current = hit;
-      requestAnimationFrame(draw);
+      redraw();
     }
     setTip(hit ? { x: sx, y: sy, lines: hit.f.tip() } : null);
   };
 
   const onClick = (e: MouseEvent) => {
-    if (!onPick) return;
+    if (!onPick || toolRef.current !== 'pan') return;
     const rect = canvasRef.current!.getBoundingClientRect();
-    onPick(pick(e.clientX - rect.left, e.clientY - rect.top)?.f.key ?? null);
+    onPick(pick(e.clientX - rect.left, e.clientY - rect.top)?.f.key ?? null, e.shiftKey || e.ctrlKey || e.metaKey);
   };
+
+  // ---- box / lasso selection
+  const local = (e: PointerEvent): Pt => {
+    const rect = canvasRef.current!.getBoundingClientRect();
+    return [e.clientX - rect.left, e.clientY - rect.top];
+  };
+  const onDown = (e: PointerEvent) => {
+    if (toolRef.current === 'pan' || e.button !== 0) return;
+    (e.currentTarget as HTMLCanvasElement).setPointerCapture(e.pointerId);
+    setArea([local(e)]);
+  };
+  const onUp = (e: PointerEvent) => {
+    if (!area) return;
+    const pts = toolRef.current === 'box' ? boxOf(area[0]!, local(e)) : area;
+    setArea(null);
+    if (pts.length < 3 || !onArea) return;
+    const tr = tRef.current;
+    onArea(
+      pts.map(([x, y]) => [(x - tr.x) / tr.k, -(y - tr.y) / tr.k]),
+      e.shiftKey || e.ctrlKey || e.metaKey,
+    );
+  };
+  const boxOf = (a: Pt, b: Pt): Pt[] => [a, [b[0], a[1]], b, [a[0], b[1]]];
 
   const zoomBy = (k: number) => {
     const c = canvasRef.current;
@@ -344,11 +392,19 @@ export function MapView({ layers, bbox, visible, highlight, focus, onPick, label
         onPointerLeave={() => {
           hoverRef.current = null;
           setTip(null);
-          requestAnimationFrame(draw);
+          redraw();
         }}
         onClick={onClick}
+        onPointerDown={onDown}
+        onPointerUp={onUp}
         onKeyDown={onKey}
+        style={{ cursor: tool === 'pan' ? undefined : 'crosshair' }}
       />
+      {area && area.length > 1 && (
+        <svg class="map-area" aria-hidden="true">
+          <polygon points={(tool === 'box' ? boxOf(area[0]!, area[1]!) : area).map((p) => p.join(',')).join(' ')} />
+        </svg>
+      )}
       <div class="map-controls">
         <button class="btn icon" onClick={() => zoomBy(1.4)} aria-label={t('map.zoomIn')} title={t('map.zoomIn')}>
           +

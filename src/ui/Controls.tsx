@@ -1,8 +1,9 @@
 import { useState } from 'preact/hooks';
 import { DEFAULT_PARAMS, type CleanParams } from '../clean/params';
 import { t } from '../i18n';
-import { busy, params, runClean, visibleLayers } from '../store/app';
-import { NET_COLOR } from '../views/layers';
+import type { Signal } from '@preact/signals';
+import { busy, params, runClean } from '../store/app';
+import { NET_COLOR, NET_DASH } from '../views/layers';
 
 type NumKey = { [K in keyof CleanParams]: CleanParams[K] extends number ? K : never }[keyof CleanParams];
 const NUMS: { k: NumKey; unit: string; step: number; pct?: boolean }[] = [
@@ -83,20 +84,28 @@ export function ParamsForm() {
 const LAYERS = ['islands', 'lots', 'buildings', 'network', 'problems'] as const;
 const SWATCH: Record<(typeof LAYERS)[number], string> = { islands: '#f3f1ea', lots: '#e6dfcc', buildings: '#4b5060', network: NET_COLOR.internal, problems: '#e07b00' };
 
-export function LayerToggles() {
+function LineSwatch({ color, dash }: { color: string; dash?: string }) {
+  return (
+    <svg width="22" height="8" aria-hidden="true" class="line-swatch">
+      <line x1="1" y1="4" x2="21" y2="4" stroke={color} stroke-width="2.5" stroke-dasharray={dash} />
+    </svg>
+  );
+}
+
+export function LayerToggles({ vis }: { vis: Signal<Record<string, boolean>> }) {
   return (
     <fieldset class="layer-toggles">
       <legend>{t('layers.title')}</legend>
       {LAYERS.map((id) => (
         <label class="inline" key={id}>
-          <input type="checkbox" checked={visibleLayers.value[id]} onChange={() => (visibleLayers.value = { ...visibleLayers.value, [id]: !visibleLayers.value[id] })} />
+          <input type="checkbox" checked={vis.value[id]} onChange={() => (vis.value = { ...vis.value, [id]: !vis.value[id] })} />
           <span class="swatch" style={{ background: SWATCH[id] }} aria-hidden="true" />
           {t(`layers.${id}`)}
         </label>
       ))}
       <p class="small muted legend-net">
-        <span style={{ color: NET_COLOR.internal }}>━</span> {t('net.internal')} <span style={{ color: NET_COLOR.external }}>━</span> {t('net.external')}{' '}
-        <span style={{ color: NET_COLOR.dangle }}>━</span> {t('net.dangle')}
+        <LineSwatch color={NET_COLOR.internal} /> {t('net.internal')} <LineSwatch color={NET_COLOR.external} dash={NET_DASH} /> {t('net.external')}{' '}
+        <LineSwatch color={NET_COLOR.dangle} /> {t('net.dangle')}
       </p>
     </fieldset>
   );

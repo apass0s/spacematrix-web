@@ -22,6 +22,7 @@
     "d3-transition": "^3.0.2",
     "d3-zoom": "^3.0.1",
     "flatbush": "^4.9.0",
+    "idb-keyval": "^6.3.0",
     "jsts": "^2.12.1",
     "polygon-clipping": "^0.15.7",
     "preact": "^11.2.0"

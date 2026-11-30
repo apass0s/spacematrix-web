@@ -83,3 +83,24 @@ export function distToLine(x: number, y: number, pts: Pt[], closed: boolean): nu
   if (closed && pts.length > 2) d = Math.min(d, distToSegment(x, y, pts[pts.length - 1]!, pts[0]!));
   return d;
 }
+
+/** Area-weighted centroid of a multi-polygon (rings as Pt[][][]; holes subtract). */
+export function centroid(mp: Pt[][][]): Pt {
+  let a = 0;
+  let cx = 0;
+  let cy = 0;
+  for (const p of mp)
+    for (let k = 0; k < p.length; k++) {
+      const r = p[k]!;
+      for (let i = 0; i < r.length; i++) {
+        const u = r[i]!;
+        const v = r[(i + 1) % r.length]!;
+        const f = u[0] * v[1] - v[0] * u[1];
+        a += f;
+        cx += (u[0] + v[0]) * f;
+        cy += (u[1] + v[1]) * f;
+      }
+    }
+  if (Math.abs(a) < 1e-12) return mp[0]?.[0]?.[0] ?? [NaN, NaN];
+  return [cx / (3 * a), cy / (3 * a)];
+}

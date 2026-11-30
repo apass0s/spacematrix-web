@@ -38,6 +38,11 @@ const api = {
       return { ok: false, error: toMsg(e) };
     }
   },
+  /** Use an already-parsed dataset (project load). */
+  load(raw: RawDataset): Result<true> {
+    lastRaw = raw;
+    return { ok: true, data: true };
+  },
   /** Run the cleaning pipeline on the last parsed dataset. */
   clean(params: CleanParams, excludedLayers: Partial<Record<Role, string[]>> = {}): Result<CleanResult> {
     if (!lastRaw) return { ok: false, error: { code: 'error.noData' } };

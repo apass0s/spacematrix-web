@@ -135,7 +135,7 @@ export function ReportScreen({ r }: { r: CleanResult }) {
         </div>
       </aside>
       <section class="map-col">
-        <LayerToggles />
+        <LayerToggles vis={visibleLayers} />
         <MapView
           layers={layers}
           bbox={bboxOf(r)}

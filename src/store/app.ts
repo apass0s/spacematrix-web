@@ -25,6 +25,14 @@ export const visibleLayers = signal<Record<string, boolean>>({
   network: true,
   problems: true,
 });
+/** Layer visibility on the main screen: Problems markers off (they belong to the report). */
+export const visibleLayersMain = signal<Record<string, boolean>>({
+  islands: true,
+  lots: true,
+  buildings: true,
+  network: true,
+  problems: false,
+});
 /** Fix types hidden from the Problems layer and the report list. */
 export const hiddenFixTypes = signal<string[]>(['verticesRemoved', 'buildingsTouching']);
 /** DXF layers excluded from the cleaning, per role (layer filter). */

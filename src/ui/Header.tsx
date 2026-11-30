@@ -1,8 +1,19 @@
 import { LANGS, lang, setLang, t, type Lang } from '../i18n';
+import { useState } from 'preact/hooks';
+import { focused, resetHeights, selectedBuildings } from '../store/analysis';
 import { resetAnalysis, result, scenario, step, type Scenario } from '../store/app';
+import { ProjectDialog, SettingsDialog } from './Dialogs';
+
+function newAnalysis() {
+  resetAnalysis();
+  resetHeights();
+  selectedBuildings.value = [];
+  focused.value = null;
+}
 
 export function Header() {
   const soon = t('header.comingSoon');
+  const [dialog, setDialog] = useState<'project' | 'settings' | null>(null);
   return (
     <header class="app-header">
       <div class="brand">
@@ -28,7 +39,7 @@ export function Header() {
           </select>
         </label>
         {result.value && (
-          <button class="btn ghost" onClick={resetAnalysis}>
+          <button class="btn ghost" onClick={newAnalysis}>
             {t('header.newAnalysis')}
           </button>
         )}
@@ -40,11 +51,15 @@ export function Header() {
         >
           {t('header.corrections')}
         </button>
-        {(['header.project', 'header.settings', 'header.about'] as const).map((k) => (
-          <button class="btn ghost" disabled title={soon} key={k}>
-            {t(k)}
-          </button>
-        ))}
+        <button class="btn ghost" onClick={() => setDialog('project')}>
+          {t('header.project')}
+        </button>
+        <button class="btn ghost" onClick={() => setDialog('settings')}>
+          {t('header.settings')}
+        </button>
+        <button class="btn ghost" disabled title={soon}>
+          {t('header.about')}
+        </button>
         <div class="lang-switch" role="group" aria-label={t('header.language')}>
           {LANGS.map((l: Lang) => (
             <button key={l} class={`btn small ${lang.value === l ? 'active' : 'ghost'}`} aria-pressed={lang.value === l} onClick={() => setLang(l)}>
@@ -53,6 +68,8 @@ export function Header() {
           ))}
         </div>
       </nav>
+      {dialog === 'project' && <ProjectDialog onClose={() => setDialog(null)} />}
+      {dialog === 'settings' && <SettingsDialog onClose={() => setDialog(null)} />}
     </header>
   );
 }
