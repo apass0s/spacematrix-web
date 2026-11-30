@@ -1,0 +1,36 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { DICTS, formatNumber, translate } from '../../src/i18n';
+
+describe('i18n', () => {
+  it('pt-BR and en have exactly the same keys', () => {
+    const a = Object.keys(DICTS['pt-BR']).sort();
+    const b = Object.keys(DICTS.en).sort();
+    expect(a.filter((k) => !b.includes(k))).toEqual([]);
+    expect(b.filter((k) => !a.includes(k))).toEqual([]);
+  });
+
+  it('placeholders match between languages', () => {
+    const ph = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+    for (const k of Object.keys(DICTS.en)) expect(ph(DICTS['pt-BR'][k]!), k).toEqual(ph(DICTS.en[k]!));
+  });
+
+  it('every message code used in the source exists in the dictionaries', () => {
+    const root = join(__dirname, '../../src');
+    const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f));
+    const used = new Set<string>();
+    for (const f of files) {
+      const src = readFileSync(join(root, f), 'utf8');
+      for (const m of src.matchAll(/['"`]((?:warn|error|upload|raw|map|tip|header|role|status|app)\.[\w.]+)['"`]/g)) used.add(m[1]!);
+    }
+    const missing = [...used].filter((k) => !(k in DICTS['pt-BR']));
+    expect(missing).toEqual([]);
+  });
+
+  it('formats numbers by language', () => {
+    expect(formatNumber('pt-BR', 1234.5, 2)).toBe('1.234,50');
+    expect(formatNumber('en', 1234.5, 2)).toBe('1,234.50');
+    expect(translate('pt-BR', 'warn.polygonsFromPolylines', { count: 3 })).toBe('3 polilinhas fechadas usadas como polígonos.');
+  });
+});

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+.vite/
+*.log
+.DS_Store
+# The input data (user's DXFs) and the copyrighted book are never committed or deployed.
+dados/*
+!dados/README.md
