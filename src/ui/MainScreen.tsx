@@ -4,12 +4,31 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { centroid, pointInRing } from '../geom/ring';
 import { t } from '../i18n';
 import type { CleanResult } from '../model/types';
-import { focused, indicators, redo, selectedBuildings, setSelection, undo } from '../store/analysis';
+import {
+  focused,
+  indicators,
+  redo,
+  selectedBuildings,
+  setSelection,
+  undo,
+  viewResult,
+} from '../store/analysis';
+import { scenario } from '../store/app';
+import { DesignPanel } from './DesignPanel';
 import { hiddenFixTypes, visibleLayersMain } from '../store/app';
 import { resultLayers, type MapStyle } from '../views/layers';
 import type { Map3DProps } from '../views/Map3D';
 import { clusterColor, clusters } from '../store/clusters';
-import { greyBy, greyMax, mapAgg, mapColorMode, mapIndicator, mapViewMode, scale, spacemateBeside } from '../store/mapStyle';
+import {
+  greyBy,
+  greyMax,
+  mapAgg,
+  mapColorMode,
+  mapIndicator,
+  mapViewMode,
+  scale,
+  spacemateBeside,
+} from '../store/mapStyle';
 import { SpacematePanel } from './SpacematePanel';
 import { Legend } from './Legend';
 import { MapStyleBar } from './MapStyleBar';
@@ -35,7 +54,9 @@ function Lazy3D(props: Map3DProps) {
   return C ? <C {...props} /> : <div class="map-wrap map3d-loading">{t('map3d.loading')}</div>;
 }
 
-export function MainScreen({ r }: { r: CleanResult }) {
+export function MainScreen({ r: base }: { r: CleanResult }) {
+  // r = what is shown: existing, or with the active proposals (PROMPT §8)
+  const r = viewResult.value ?? base;
   const ind = indicators.value;
   const [tool, setTool] = useState<Tool>('pan');
   const cl = clusters.value;
@@ -49,12 +70,27 @@ export function MainScreen({ r }: { r: CleanResult }) {
       return sc(i?.[k] ?? null);
     };
     return { indicator: k, agg: mapAgg.value, mode, fillFor, greyBy: greyBy.value, greyMax: greyMax.value };
-  }, [mapIndicator.value, mapAgg.value, scale.value, mapColorMode.value, cl, ind, greyBy.value, greyMax.value]);
-  const layers = useMemo(() => resultLayers(r, hiddenFixTypes.value, ind, style), [r, hiddenFixTypes.value, ind, style]);
+  }, [
+    mapIndicator.value,
+    mapAgg.value,
+    scale.value,
+    mapColorMode.value,
+    cl,
+    ind,
+    greyBy.value,
+    greyMax.value,
+  ]);
+  const layers = useMemo(
+    () => resultLayers(r, hiddenFixTypes.value, ind, style),
+    [r, hiddenFixTypes.value, ind, style],
+  );
   const view = mapViewMode.value;
   const bbox = useMemo(() => bboxOf(r), [r]);
   const centroids = useMemo(() => r.buildings.map((b) => [b.id, centroid(b.geom)] as const), [r]);
-  const highlight = useMemo(() => [...selectedBuildings.value, ...(focused.value ? [focused.value] : [])], [selectedBuildings.value, focused.value]);
+  const highlight = useMemo(
+    () => [...selectedBuildings.value, ...(focused.value ? [focused.value] : [])],
+    [selectedBuildings.value, focused.value],
+  );
 
   // Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) for heights, except while typing in a field
   useEffect(() => {
@@ -99,7 +135,15 @@ export function MainScreen({ r }: { r: CleanResult }) {
     <main class="workspace main" id="main">
       <aside class="sidebar" aria-label={t('ind.fabricTitle')}>
         {ind && <FabricPanel f={ind.fabric} />}
-        <HeightEditor r={r} />
+        {scenario.value === 'proposal' && <DesignPanel r={base} />}
+        {scenario.value === 'proposal' ? (
+          <details class="collapsible">
+            <summary>{t('heights.title')}</summary>
+            <HeightEditor r={base} />
+          </details>
+        ) : (
+          <HeightEditor r={base} />
+        )}
       </aside>
       <section class="map-col">
         <MapStyleBar />
@@ -107,15 +151,42 @@ export function MainScreen({ r }: { r: CleanResult }) {
           <LayerToggles vis={visibleLayersMain} />
           <div class="tools" role="radiogroup" aria-label={t('tools.title')} hidden={view === '3d'}>
             {(['pan', 'box', 'lasso'] as Tool[]).map((k) => (
-              <button key={k} role="radio" aria-checked={tool === k} class={`btn small ${tool === k ? 'active' : 'ghost'}`} onClick={() => setTool(k)} title={t(`tools.${k}.help`)}>
+              <button
+                key={k}
+                role="radio"
+                aria-checked={tool === k}
+                class={`btn small ${tool === k ? 'active' : 'ghost'}`}
+                onClick={() => setTool(k)}
+                title={t(`tools.${k}.help`)}
+              >
                 {t(`tools.${k}`)}
               </button>
             ))}
           </div>
         </div>
         <div class={`views ${view} ${spacemateBeside.value && view !== 'spacemate' ? 'with-sm' : ''}`}>
-          {view !== '3d' && view !== 'spacemate' && <MapView layers={layers} bbox={bbox} visible={visibleLayersMain.value} highlight={highlight} onPick={onPick} tool={tool} onArea={onArea} />}
-          {(view === '3d' || view === 'split') && ind && <Lazy3D r={r} ind={ind} style={style} visible={visibleLayersMain.value} highlight={highlight} bbox={bbox} onPick={onPick} />}
+          {view !== '3d' && view !== 'spacemate' && (
+            <MapView
+              layers={layers}
+              bbox={bbox}
+              visible={visibleLayersMain.value}
+              highlight={highlight}
+              onPick={onPick}
+              tool={tool}
+              onArea={onArea}
+            />
+          )}
+          {(view === '3d' || view === 'split') && ind && (
+            <Lazy3D
+              r={r}
+              ind={ind}
+              style={style}
+              visible={visibleLayersMain.value}
+              highlight={highlight}
+              bbox={bbox}
+              onPick={onPick}
+            />
+          )}
           {view !== 'spacemate' && <Legend />}
           {(view === 'spacemate' || spacemateBeside.value) && <SpacematePanel r={r} />}
         </div>

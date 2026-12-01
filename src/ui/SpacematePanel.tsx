@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { fmt, t } from '../i18n';
 import type { CleanResult } from '../model/types';
-import { focused, indicators, selectedBuildings, setSelection } from '../store/analysis';
+import { activeList, baseIndicators, focused, indicators, selectedBuildings, setSelection } from '../store/analysis';
 import { clusterColor, clusters, clusterSettings, suggestFor, type ClusterRow, type ClusterSettings } from '../store/clusters';
 import { mapColorMode } from '../store/mapStyle';
 import { niceMax, Spacemate, type SmPoint } from '../views/Spacemate';
@@ -128,7 +128,31 @@ export function SpacematePanel({ r }: { r: CleanResult }) {
     return out;
   }, [ind, cl, showLots, showIslands, colorBy]);
 
-  const observedMax = useMemo(() => Math.max(0.1, ...points.map((p) => p.FSI)), [points]);
+  // proposal comparison: existing values of the affected lots/islands and of the fabric as ghosts
+  const { ghosts, arrows } = useMemo(() => {
+    const act = activeList.value;
+    const b = baseIndicators.value;
+    if (!act.length || !b || !ind) return { ghosts: [] as SmPoint[], arrows: [] as { from: [number, number]; to: [number, number] }[] };
+    const isl = new Set(act.map((p) => p.islandId));
+    const g: SmPoint[] = [];
+    const ar: { from: [number, number]; to: [number, number] }[] = [];
+    const push = (kind: 'lot' | 'island' | 'fabric', id: string, i: { GSI: number | null; FSI: number | null; L: number | null; OSR: number | null } | undefined) => {
+      if (!i || i.GSI === null || i.FSI === null) return;
+      g.push({ id, kind, GSI: i.GSI, FSI: i.FSI, L: i.L, OSR: i.OSR, color: kind === 'fabric' ? '#111111' : TYPE_COLOR[kind] });
+    };
+    if (showLots) for (const l of r.lots) if (l.islandId && isl.has(l.islandId)) push('lot', l.id, b.lots.get(l.id));
+    for (const id of isl) {
+      push('island', id, b.islands.get(id));
+      const from = b.islands.get(id);
+      const to = ind.islands.get(id);
+      if (from?.GSI != null && from.FSI != null && to?.GSI != null && to.FSI != null) ar.push({ from: [from.GSI, from.FSI], to: [to.GSI, to.FSI] });
+    }
+    push('fabric', 'fabric', b.fabric);
+    if (b.fabric.GSI != null && b.fabric.FSI != null && ind.fabric.GSI != null && ind.fabric.FSI != null) ar.push({ from: [b.fabric.GSI, b.fabric.FSI], to: [ind.fabric.GSI, ind.fabric.FSI] });
+    return { ghosts: g, arrows: ar };
+  }, [activeList.value, baseIndicators.value, ind, r, showLots]);
+
+  const observedMax = useMemo(() => Math.max(0.1, ...points.map((p) => p.FSI), ...ghosts.map((p) => p.FSI)), [points, ghosts]);
   const yMax = userYMax ?? niceMax(observedMax * 1.05);
 
   // active chain: focused lot/island, or the lot of the selected buildings when they share one
@@ -228,7 +252,8 @@ export function SpacematePanel({ r }: { r: CleanResult }) {
           <input class="num-in" type="number" min={0.1} step={0.5} placeholder={fmt(yMax, 1)} value={userYMax ?? ''} onInput={(e) => setUserYMax(parseFloat((e.currentTarget as HTMLInputElement).value) || null)} />
         </label>
       </div>
-      <Spacemate points={points} yMax={yMax} isolines={isolines} active={active} onPick={onPick} svgRef={svgRef} />
+      <Spacemate points={points} yMax={yMax} isolines={isolines} active={active} onPick={onPick} svgRef={svgRef} ghosts={ghosts} arrows={arrows} />
+      {ghosts.length > 0 && <p class="small muted sm-note">{t('sm.ghostNote')}</p>}
       <div class="sm-bar small">
         <button class="btn small" onClick={() => downloadText('spacemate.svg', svgText(), 'image/svg+xml')}>
           SVG

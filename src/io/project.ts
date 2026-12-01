@@ -4,6 +4,7 @@
 import type { CleanParams } from '../clean/params';
 import type { RawDataset, Role } from '../dxf/dataset';
 import type { Heights, HeightSettings } from '../indicators/compute';
+import type { Proposal } from '../design/scenario';
 
 export const PROJECT_FORMAT = 'spacematrix-web/project';
 export const PROJECT_VERSION = 1;
@@ -18,8 +19,9 @@ export interface Project {
   excludedLayers: Partial<Record<Role, string[]>>;
   heights: Heights;
   heightSettings: HeightSettings;
-  /** Reserved for the design tool (Phase 6). */
-  proposals: unknown[];
+  /** Design-tool proposals and the one shown per island. */
+  proposals: Proposal[];
+  activeProposals: Record<string, string>;
 }
 
 export function makeProject(p: Omit<Project, 'format' | 'version' | 'savedAt'>): Project {
@@ -39,5 +41,5 @@ export function parseProject(text: string): Project {
   if (p?.format !== PROJECT_FORMAT) throw new ProjectError('error.projectFormat');
   if ((p.version ?? 0) > PROJECT_VERSION) throw new ProjectError('error.projectVersion');
   if (!p.raw?.roles || !p.params || !p.heightSettings) throw new ProjectError('error.projectFormat');
-  return { proposals: [], excludedLayers: {}, heights: {}, ...p } as Project;
+  return { proposals: [], activeProposals: {}, excludedLayers: {}, heights: {}, ...p } as Project;
 }

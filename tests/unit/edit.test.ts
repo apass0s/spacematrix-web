@@ -60,7 +60,7 @@ describe('heights CSV', () => {
 describe('project file', () => {
   it('round-trips and rejects foreign JSON', () => {
     const raw = rawOf({ external: rect(0, 0, 10, 10) });
-    const p = makeProject({ name: 'x', raw, params: DEFAULT_PARAMS, excludedLayers: {}, heights: { B0001: { mode: 'levels', value: 2 } }, heightSettings: DEFAULT_HEIGHT_SETTINGS, proposals: [] });
+    const p = makeProject({ name: 'x', raw, params: DEFAULT_PARAMS, excludedLayers: {}, heights: { B0001: { mode: 'levels', value: 2 } }, heightSettings: DEFAULT_HEIGHT_SETTINGS, proposals: [], activeProposals: {} });
     const back = parseProject(JSON.stringify(p));
     expect(back.heights).toEqual(p.heights);
     expect(back.raw.roles.external!.lines[0]!.pts).toEqual(raw.roles.external!.lines[0]!.pts);

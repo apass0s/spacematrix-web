@@ -3,10 +3,13 @@ import { useState } from 'preact/hooks';
 import { focused, resetHeights, selectedBuildings } from '../store/analysis';
 import { resetAnalysis, result, scenario, step, type Scenario } from '../store/app';
 import { ProjectDialog, SettingsDialog } from './Dialogs';
+import { resetDesign } from '../store/design';
 
 function newAnalysis() {
   resetAnalysis();
   resetHeights();
+  resetDesign();
+  scenario.value = 'existing';
   selectedBuildings.value = [];
   focused.value = null;
 }
@@ -33,7 +36,7 @@ export function Header() {
             onChange={(e) => (scenario.value = (e.currentTarget as HTMLSelectElement).value as Scenario)}
           >
             <option value="existing">{t('header.scenario.existing')}</option>
-            <option value="proposal" disabled title={soon}>
+            <option value="proposal" disabled={!result.value}>
               {t('header.scenario.proposal')}
             </option>
           </select>

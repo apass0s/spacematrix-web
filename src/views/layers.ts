@@ -100,7 +100,9 @@ export function resultLayers(r: CleanResult, hiddenFixTypes: string[], ind?: Ind
   const buildings: MapFeature[] = r.buildings.map((b) => {
     const lv = ind?.buildings.get(b.id);
     const g = lv && style ? greyFor(style.greyBy === 'levels' ? lv.levels : lv.height, style.greyMax) : undefined;
-    return { key: b.id, kind: 'poly', parts: b.geom, fill: g, tip: () => buildingTip(r, ind, b.id) };
+    // proposal buildings (design tool) get a green outline
+    const proposal = b.flags.includes('proposal');
+    return { key: b.id, kind: 'poly', parts: b.geom, fill: g, stroke: proposal ? '#0b7a3e' : undefined, tip: () => buildingTip(r, ind, b.id) };
   });
   const network: MapFeature[] = r.network.map((e, i) => ({
     key: `N${i}`,

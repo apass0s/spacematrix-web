@@ -235,6 +235,21 @@ export function buffer(mp: MPoly, d: number, quadSegs = 8, mitre = false): MPoly
   return fromGeom(BufferOp.bufferOp(toGeom(mp), d, params));
 }
 
+/** Inward offset with mitred joins (keeps corners square); d > 0 shrinks. */
+export function insetMitre(mp: MPoly, d: number): MPoly {
+  if (d <= 0 || !mp.length) return mp;
+  const params = new BufferParameters();
+  params.setJoinStyle(BufferParameters.JOIN_MITRE);
+  params.setMitreLimit(4);
+  params.setQuadrantSegments(2);
+  return fromGeom(BufferOp.bufferOp(toGeom(mp), -d, params));
+}
+
+/** Polygon covering everything within d of the given lines. */
+export function bufferLines(lines: Pt[][], d: number): MPoly {
+  return fromGeom(BufferOp.bufferOp(toLines(lines), d));
+}
+
 // ------------------------------------------------------------------ simplify
 
 export function simplifyPoly(mp: MPoly, tol: number): MPoly {

@@ -4,6 +4,7 @@ import { makeProject, parseProject, ProjectError, type Project } from '../io/pro
 import { pipeline } from '../worker/client';
 import { heightSettings, resetHeights, heights, selectedBuildings, focused, setHeightSettings } from './analysis';
 import { busy, dataset, errorMsg, excludedLayers, params, runClean, step } from './app';
+import { activeProposals, proposals } from './design';
 
 const store = () => createStore('spacematrix-web', 'projects');
 
@@ -21,7 +22,8 @@ export function currentProject(name: string): Project | null {
     excludedLayers: excludedLayers.value,
     heights: heights.value,
     heightSettings: heightSettings.value,
-    proposals: [],
+    proposals: proposals.value,
+    activeProposals: activeProposals.value,
   });
 }
 
@@ -63,6 +65,8 @@ export async function openProjectText(text: string) {
     excludedLayers.value = p.excludedLayers;
     setHeightSettings(p.heightSettings);
     resetHeights(p.heights);
+    proposals.value = p.proposals;
+    activeProposals.value = p.activeProposals;
     selectedBuildings.value = [];
     focused.value = null;
   } finally {

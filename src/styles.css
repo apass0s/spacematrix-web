@@ -964,3 +964,82 @@ table.saved {
     grid-auto-rows: minmax(320px, auto);
   }
 }
+
+/* ---- Phase 6: design tool ---- */
+.card.design .param input[type='range'] {
+  width: 9rem;
+}
+.card.design > * + * {
+  margin-top: 0.35rem;
+}
+.indent {
+  margin-left: 1.2rem;
+  display: grid;
+  gap: 0.3rem;
+}
+fieldset.proposals {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  display: grid;
+  gap: 0.25rem;
+}
+table.compare .delta {
+  color: var(--muted);
+}
+table.compare th[scope='row'] {
+  font-weight: 600;
+}
+.sm-note {
+  margin: 0 0.6rem;
+}
+table.compare {
+  width: 100%;
+}
+table.compare td {
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+/* design panel: proposals as a list, one per row, delete on the name line */
+ul.proposal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+ul.proposal-list li {
+  padding: 0.35rem 0.2rem;
+  border-bottom: 1px solid var(--border);
+}
+ul.proposal-list li:last-child {
+  border-bottom: 0;
+}
+ul.proposal-list li.active {
+  background: #eaf3ee;
+}
+.proposal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+}
+ul.proposal-list .muted {
+  margin-left: 1.5rem;
+}
+details.collapsible {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.4rem 0.6rem;
+  margin-bottom: 0.6rem;
+}
+details.collapsible > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+details.collapsible > .card {
+  border: 0;
+  padding: 0;
+  margin: 0.4rem 0 0;
+}
+.workspace.main {
+  grid-template-columns: 340px 1fr;
+}

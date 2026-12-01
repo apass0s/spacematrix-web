@@ -120,6 +120,15 @@ test('upload → correction report → accept → main map', async ({ page }) =>
   // data table: islands tab has 24 rows; clicking a row focuses it
   await page.getByRole('tab', { name: /Islands/ }).click();
   await expect(page.locator('table.grid tbody tr')).toHaveCount(24);
+  // the table follows the language switch (headers are translated in a cached computation)
+  await page.getByRole('tab', { name: /Lots/ }).click();
+  await expect(page.locator('table.grid thead')).toContainText('Island');
+  await page.getByRole('button', { name: 'PT-BR', exact: true }).click();
+  await expect(page.locator('table.grid thead')).toContainText('Ilha');
+  await expect(page.locator('table.grid thead')).toContainText('Avisos');
+  await page.getByRole('button', { name: 'EN', exact: true }).click();
+  await expect(page.locator('table.grid thead')).toContainText('Warnings');
+  await page.getByRole('tab', { name: /Islands/ }).click();
   await page.locator('table.grid tbody tr').first().click();
   await expect(page.locator('table.grid tbody tr.selected')).toHaveCount(1);
 
@@ -143,6 +152,49 @@ test('upload → correction report → accept → main map', async ({ page }) =>
   await expect(page.locator('.legend')).toContainText('k-means clusters by lot');
   await expect.poll(() => canvasCoverage(page), { timeout: 5000 }).toBeGreaterThan(0.05);
   await page.screenshot({ path: 'test-results/main-clusters.png' });
+
+  // design tool: proposal for island I01 with the defaults (GSI_max 0.6, L_max 4, FSI_max 1.8)
+  await page.getByLabel('Scenario').selectOption('proposal');
+  await expect(page.getByRole('heading', { name: 'Design tool' })).toBeVisible();
+  await page.locator('.card.design select').selectOption('I01');
+  await page.getByRole('button', { name: 'Generate proposal' }).click();
+  const cmp = page.locator('table.compare');
+  await expect(cmp).toBeVisible({ timeout: 20_000 });
+  await expect(cmp).toContainText('I01');
+  await expect(page.locator('section[aria-labelledby="compare-title"]')).toContainText(/building\(s\) generated; 0 lot\(s\) limited by L_max/);
+  // every lot of I01 now has FSI ≈ 1.8 (footprints within 0.5 %)
+  await page.getByRole('tab', { name: /Lots/ }).click();
+  const fsiOfI01 = await page.locator('table.grid tbody tr').evaluateAll((rows) =>
+    rows
+      .map((r) => [...r.querySelectorAll('td')].map((td) => td.textContent ?? ''))
+      .filter((c) => c[1] === 'I01')
+      .map((c) => parseFloat(c[6]!.replace(/,/g, ''))), // columns: ID, Island, A, B, F, GSI, FSI, L, …
+  );
+  expect(fsiOfI01.length).toBeGreaterThan(5);
+  for (const f of fsiOfI01) expect(Math.abs(f / 1.8 - 1)).toBeLessThanOrEqual(0.006);
+  // Spacemate: ghosts + 2 arrows (island, fabric)
+  await expect(sm.locator('[data-ghost]').first()).toBeAttached();
+  await expect(sm.locator('line[marker-end]')).toHaveCount(2);
+  await page.screenshot({ path: 'test-results/design.png' });
+  // exports
+  const [dxf] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export DXF' }).click()]);
+  const dxfText = readFileSync((await dxf.path())!, 'utf8');
+  expect(dxfText).toContain('AC1009');
+  expect(dxfText).toContain('PROPOSTA_I01');
+  const [gj] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export GeoJSON' }).click()]);
+  const geo = JSON.parse(readFileSync((await gj.path())!, 'utf8'));
+  expect(geo.features.length).toBe(fsiOfI01.length);
+  expect(geo.features[0].geometry.coordinates[0][0][0][0]).toBeGreaterThan(686000); // world coordinates
+  // second proposal with a 4 m front setback: applied to every lot of I01 (all face the street)
+  await page.getByLabel('Minimum front setback').fill('4');
+  await page.getByRole('button', { name: 'Generate proposal' }).click();
+  const props = page.locator('ul.proposal-list li');
+  await expect(props).toHaveCount(3); // existing + 2 proposals
+  await expect(page.locator('section[aria-labelledby="compare-title"]')).toContainText('Front setback applied to 16 lot(s)');
+  await page.screenshot({ path: 'test-results/design-panel.png' });
+  await props.nth(2).getByRole('button', { name: /Delete/ }).click();
+  await expect(props).toHaveCount(2);
+  await page.getByLabel('Scenario').selectOption('existing');
 
   // project: download JSON, start over, reopen → heights kept
   await page.getByRole('button', { name: 'Project' }).click();

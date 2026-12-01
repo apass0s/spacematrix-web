@@ -4,7 +4,9 @@
 import { computed, signal } from '@preact/signals';
 import { HeightHistory } from '../edit/history';
 import { computeIndicators, DEFAULT_HEIGHT_SETTINGS, type HeightEntry, type Heights, type HeightSettings } from '../indicators/compute';
-import { result } from './app';
+import { applyProposals } from '../design/scenario';
+import { result, scenario } from './app';
+import { activeProposals, proposals } from './design';
 
 function loadSettings(): HeightSettings {
   try {
@@ -65,4 +67,23 @@ export function setSelection(ids: string[], mode: 'replace' | 'add' | 'toggle' =
   selectedBuildings.value = [...cur];
 }
 
-export const indicators = computed(() => (result.value ? computeIndicators(result.value, heights.value, heightSettings.value) : null));
+/** Existing scenario indicators (also the "ghost" reference in the proposal scenario). */
+export const baseIndicators = computed(() => (result.value ? computeIndicators(result.value, heights.value, heightSettings.value) : null));
+
+/** Active proposals, if the proposal scenario is on. */
+export const activeList = computed(() => {
+  if (scenario.value !== 'proposal') return [];
+  const a = activeProposals.value;
+  return proposals.value.filter((p) => a[p.islandId] === p.id);
+});
+
+/** Result shown: existing, or with the active proposals replacing their islands' buildings. */
+const merged = computed(() => (result.value ? applyProposals(result.value, activeList.value, heightSettings.value) : null));
+export const viewResult = computed(() => merged.value?.result ?? null);
+
+export const indicators = computed(() => {
+  const m = merged.value;
+  if (!m) return null;
+  if (!activeList.value.length) return baseIndicators.value;
+  return computeIndicators(m.result, heights.value, heightSettings.value, m.overrides);
+});

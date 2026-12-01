@@ -22,6 +22,10 @@ export interface SpacemateProps {
   active: { lot: string | null; island: string | null } | null;
   onPick: (p: SmPoint | null) => void;
   svgRef?: { current: SVGSVGElement | null };
+  /** Existing-scenario points drawn as outlines only (proposal comparison). */
+  ghosts?: SmPoint[];
+  /** existing → proposal arrows (island and fabric), in (GSI, FSI). */
+  arrows?: { from: [number, number]; to: [number, number] }[];
 }
 
 export const L_VALUES = [1, 2, 3, 4, 5, 6, 8, 10, 15];
@@ -49,7 +53,7 @@ export function niceMax(v: number): number {
   return 10 * p;
 }
 
-export function Spacemate({ points, yMax, isolines, active, onPick, svgRef }: SpacemateProps) {
+export function Spacemate({ points, yMax, isolines, active, onPick, svgRef, ghosts = [], arrows = [] }: SpacemateProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 480, h: 400 });
   const [hover, setHover] = useState<{ p: SmPoint; x: number; y: number } | null>(null);
@@ -114,6 +118,9 @@ export function Spacemate({ points, yMax, isolines, active, onPick, svgRef }: Sp
       >
         <rect x={0} y={0} width={w} height={h} fill="#ffffff" />
         <defs>
+          <marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#0b7a3e" />
+          </marker>
           <clipPath id="sm-plot">
             <rect x={M.l} y={M.t} width={pw} height={ph} />
           </clipPath>
@@ -178,6 +185,20 @@ export function Spacemate({ points, yMax, isolines, active, onPick, svgRef }: Sp
             })}
           </g>
         )}
+        {/* existing scenario (ghosts) and existing → proposal arrows */}
+        <g clip-path="url(#sm-plot)" class="ghosts">
+          {ghosts.map((p) => {
+            const x = X(Math.min(1, Math.max(0, p.GSI)));
+            const y = Y(Math.min(yMax, Math.max(0, p.FSI)));
+            const common = { fill: 'none', stroke: p.color, 'stroke-width': 1.4, opacity: 0.9, 'data-ghost': p.id };
+            if (p.kind === 'lot') return <circle key={`g${p.id}`} cx={x} cy={y} r={3.6} {...common} />;
+            if (p.kind === 'island') return <rect key={`g${p.id}`} x={x - 4} y={y - 4} width={8} height={8} {...common} />;
+            return <path key="gfabric" d={`M${x},${y - 8} L${x + 6.5},${y + 5} L${x - 6.5},${y + 5} Z`} {...common} />;
+          })}
+          {arrows.map((a, i) => (
+            <line key={`a${i}`} x1={X(a.from[0])} y1={Y(a.from[1])} x2={X(a.to[0])} y2={Y(a.to[1])} stroke="#0b7a3e" stroke-width={2} marker-end="url(#sm-arrow)" />
+          ))}
+        </g>
         {/* points */}
         <g clip-path="url(#sm-plot)">
           {sorted.map((p) => mark(p, false))}

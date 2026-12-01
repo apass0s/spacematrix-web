@@ -11,7 +11,7 @@ it('UI code does not pull the geometry engine into the main bundle', () => {
   for (const d of uiDirs) {
     for (const f of readdirSync(join(root, d), { recursive: true, encoding: 'utf8' }).filter((x) => /\.tsx?$/.test(x))) {
       const src = readFileSync(join(root, d, f), 'utf8');
-      for (const m of src.matchAll(/^import (?!type )[^;]*from '(\.\.\/)+(geom\/jsts|clean\/(pipeline|polygons|network|islands|containment))'/gm)) offenders.push(`${d}/${f}: ${m[0]}`);
+      for (const m of src.matchAll(/^import (?!type )[^;]*from '(\.\.\/)+(geom\/jsts|design\/generate|clean\/(pipeline|polygons|network|islands|containment))'/gm)) offenders.push(`${d}/${f}: ${m[0]}`);
     }
   }
   expect(offenders).toEqual([]);

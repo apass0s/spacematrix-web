@@ -1,6 +1,6 @@
 // Data table (PROMPT §10): lots / islands / fabric, sortable, CSV export, click a row to select it.
 import { useMemo, useState } from 'preact/hooks';
-import { fmt, t } from '../i18n';
+import { fmt, lang, t } from '../i18n';
 import type { Indicators } from '../indicators/compute';
 import type { CleanResult } from '../model/types';
 import { focused, setSelection } from '../store/analysis';
@@ -85,7 +85,9 @@ function toCsv(cols: Col[], rows: Row[]): string {
 export function DataTable({ r, ind }: { r: CleanResult; ind: Indicators }) {
   const [tab, setTab] = useState<Tab>('lots');
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 }>({ key: 'id', dir: 1 });
-  const { cols, rows } = useMemo(() => rowsFor(tab, r, ind), [tab, r, ind]);
+  // labels and warning texts are translated here, so the language is a dependency too
+  const language = lang.value;
+  const { cols, rows } = useMemo(() => rowsFor(tab, r, ind), [tab, r, ind, language]);
   const sorted = useMemo(() => {
     const k = sort.key;
     return [...rows].sort((a, b) => {

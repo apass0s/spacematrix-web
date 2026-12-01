@@ -6,6 +6,7 @@ import { buildDataset, type FileInput, type RawDataset, type Role } from '../dxf
 import { DxfError } from '../dxf/reader';
 import type { Msg } from '../dxf/types';
 import type { CleanResult } from '../model/types';
+import { generate, type DesignParams, type ProposalBuilding } from '../design/generate';
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: Msg };
 
@@ -16,6 +17,8 @@ function toMsg(e: unknown): Msg {
 
 /** Last parsed input, kept here so that re-running the cleaning does not re-parse the files. */
 let lastRaw: RawDataset | null = null;
+/** Last cleaned result (lots and islands for the design tool). */
+let lastResult: CleanResult | null = null;
 
 /** Drop features on excluded layers (layer filter). */
 function withoutLayers(raw: RawDataset, excl: Partial<Record<Role, string[]>>): RawDataset {
@@ -47,7 +50,20 @@ const api = {
   clean(params: CleanParams, excludedLayers: Partial<Record<Role, string[]>> = {}): Result<CleanResult> {
     if (!lastRaw) return { ok: false, error: { code: 'error.noData' } };
     try {
-      return { ok: true, data: clean(withoutLayers(lastRaw, excludedLayers), params) };
+      lastResult = clean(withoutLayers(lastRaw, excludedLayers), params);
+      return { ok: true, data: lastResult };
+    } catch (e) {
+      return { ok: false, error: toMsg(e) };
+    }
+  },
+  /** Generate proposal buildings for the lots of one island (PROMPT §8). */
+  design(islandId: string, params: DesignParams): Result<ProposalBuilding[]> {
+    const r = lastResult;
+    const island = r?.islands.find((i) => i.id === islandId);
+    if (!r || !island) return { ok: false, error: { code: 'error.noData' } };
+    try {
+      const lots = r.lots.filter((l) => l.islandId === islandId).map((l) => ({ id: l.id, geom: l.geom }));
+      return { ok: true, data: generate(lots, params) };
     } catch (e) {
       return { ok: false, error: toMsg(e) };
     }
