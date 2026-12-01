@@ -8,7 +8,9 @@ import { focused, indicators, redo, selectedBuildings, setSelection, undo } from
 import { hiddenFixTypes, visibleLayersMain } from '../store/app';
 import { resultLayers, type MapStyle } from '../views/layers';
 import type { Map3DProps } from '../views/Map3D';
-import { greyBy, greyMax, mapAgg, mapIndicator, mapViewMode, scale } from '../store/mapStyle';
+import { clusterColor, clusters } from '../store/clusters';
+import { greyBy, greyMax, mapAgg, mapColorMode, mapIndicator, mapViewMode, scale, spacemateBeside } from '../store/mapStyle';
+import { SpacematePanel } from './SpacematePanel';
 import { Legend } from './Legend';
 import { MapStyleBar } from './MapStyleBar';
 import { MapView } from '../views/MapView';
@@ -36,10 +38,18 @@ function Lazy3D(props: Map3DProps) {
 export function MainScreen({ r }: { r: CleanResult }) {
   const ind = indicators.value;
   const [tool, setTool] = useState<Tool>('pan');
-  const style = useMemo<MapStyle>(
-    () => ({ indicator: mapIndicator.value, agg: mapAgg.value, color: scale.value, greyBy: greyBy.value, greyMax: greyMax.value }),
-    [mapIndicator.value, mapAgg.value, scale.value, greyBy.value, greyMax.value],
-  );
+  const cl = clusters.value;
+  const style = useMemo<MapStyle>(() => {
+    const k = mapIndicator.value;
+    const sc = scale.value;
+    const mode = mapColorMode.value;
+    const fillFor = (kind: 'lot' | 'island', id: string) => {
+      if (mode === 'cluster') return clusterColor((kind === 'lot' ? cl?.lots : cl?.islands)?.labels.get(id));
+      const i = kind === 'lot' ? ind?.lots.get(id) : ind?.islands.get(id);
+      return sc(i?.[k] ?? null);
+    };
+    return { indicator: k, agg: mapAgg.value, mode, fillFor, greyBy: greyBy.value, greyMax: greyMax.value };
+  }, [mapIndicator.value, mapAgg.value, scale.value, mapColorMode.value, cl, ind, greyBy.value, greyMax.value]);
   const layers = useMemo(() => resultLayers(r, hiddenFixTypes.value, ind, style), [r, hiddenFixTypes.value, ind, style]);
   const view = mapViewMode.value;
   const bbox = useMemo(() => bboxOf(r), [r]);
@@ -103,10 +113,11 @@ export function MainScreen({ r }: { r: CleanResult }) {
             ))}
           </div>
         </div>
-        <div class={`views ${view}`}>
-          {view !== '3d' && <MapView layers={layers} bbox={bbox} visible={visibleLayersMain.value} highlight={highlight} onPick={onPick} tool={tool} onArea={onArea} />}
-          {view !== '2d' && ind && <Lazy3D r={r} ind={ind} style={style} visible={visibleLayersMain.value} highlight={highlight} bbox={bbox} onPick={onPick} />}
-          <Legend />
+        <div class={`views ${view} ${spacemateBeside.value && view !== 'spacemate' ? 'with-sm' : ''}`}>
+          {view !== '3d' && view !== 'spacemate' && <MapView layers={layers} bbox={bbox} visible={visibleLayersMain.value} highlight={highlight} onPick={onPick} tool={tool} onArea={onArea} />}
+          {(view === '3d' || view === 'split') && ind && <Lazy3D r={r} ind={ind} style={style} visible={visibleLayersMain.value} highlight={highlight} bbox={bbox} onPick={onPick} />}
+          {view !== 'spacemate' && <Legend />}
+          {(view === 'spacemate' || spacemateBeside.value) && <SpacematePanel r={r} />}
         </div>
         {ind && <DataTable r={r} ind={ind} />}
       </section>

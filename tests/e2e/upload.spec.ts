@@ -123,6 +123,27 @@ test('upload → correction report → accept → main map', async ({ page }) =>
   await page.locator('table.grid tbody tr').first().click();
   await expect(page.locator('table.grid tbody tr.selected')).toHaveCount(1);
 
+  // Spacemate: 295 lots ●, 24 islands ■, 1 fabric ▲; a lot row highlights lot → island → fabric
+  await page.getByRole('radio', { name: 'Spacemate', exact: true }).click();
+  const sm = page.locator('.sm-panel');
+  await expect(sm.locator('svg circle[data-id^="L"]')).toHaveCount(295, { timeout: 10_000 });
+  await expect(sm.locator('svg rect[data-id^="I"]')).toHaveCount(24 + 1); // the island focused in the table is drawn again, emphasised, on top
+  await page.getByRole('tab', { name: /Lots/ }).click();
+  await page.locator('table.grid tbody tr').nth(2).click();
+  await expect(sm).toContainText(/Highlight: lot L\d{3} → island I\d{2} → fabric/);
+  await expect(sm.locator('svg polyline[stroke-width="3"]')).toHaveCount(1);
+  await sm.getByText('Clustering (k-means)').click();
+  await sm.getByRole('button', { name: 'Suggest k' }).first().click();
+  await expect(sm).toContainText(/best silhouette: k = \d/);
+  await sm.getByLabel('Colour 2D/3D maps by cluster').check();
+  const [svg] = await Promise.all([page.waitForEvent('download'), sm.getByRole('button', { name: 'SVG', exact: true }).click()]);
+  expect(readFileSync((await svg.path())!, 'utf8')).toMatch(/^<svg[^>]+xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+  await page.screenshot({ path: 'test-results/spacemate.png' });
+  await page.getByRole('radio', { name: '2D', exact: true }).click();
+  await expect(page.locator('.legend')).toContainText('k-means clusters by lot');
+  await expect.poll(() => canvasCoverage(page), { timeout: 5000 }).toBeGreaterThan(0.05);
+  await page.screenshot({ path: 'test-results/main-clusters.png' });
+
   // project: download JSON, start over, reopen → heights kept
   await page.getByRole('button', { name: 'Project' }).click();
   const [pj] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Download file/ }).click()]);

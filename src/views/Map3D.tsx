@@ -232,14 +232,14 @@ export function Map3D({ r, ind, style, visible, highlight, bbox, onPick }: Map3D
       r.islands.map((i) => ({
         key: i.id,
         geoms: shapesOf(i.geom).map((sh) => new THREE.ShapeGeometry(sh)),
-        color: colorOf(style.agg === 'island' ? style.color(ind.islands.get(i.id)?.[style.indicator] ?? null) : BASE_COLOR),
+        color: colorOf(style.agg === 'island' ? style.fillFor('island', i.id) : BASE_COLOR),
       })),
       mat(),
     );
     const lots =
       style.agg === 'lot'
         ? indexedMesh(
-            r.lots.map((l) => ({ key: l.id, geoms: shapesOf(l.geom).map((sh) => new THREE.ShapeGeometry(sh)), color: colorOf(style.color(ind.lots.get(l.id)?.[style.indicator] ?? null)) })),
+            r.lots.map((l) => ({ key: l.id, geoms: shapesOf(l.geom).map((sh) => new THREE.ShapeGeometry(sh)), color: colorOf(style.fillFor('lot', l.id)) })),
             mat(),
           )
         : null;
@@ -274,7 +274,7 @@ export function Map3D({ r, ind, style, visible, highlight, bbox, onPick }: Map3D
     };
     s.groups.lines.add(lotLines, islLines, net('internal'), net('dangle'), net('external'));
     s.render();
-  }, [r, ind, style.agg, style.indicator, style.color]);
+  }, [r, ind, style.agg, style.fillFor]);
 
   // ---- buildings (rebuilt when heights change)
   useEffect(() => {
@@ -323,7 +323,7 @@ export function Map3D({ r, ind, style, visible, highlight, bbox, onPick }: Map3D
     }
     for (const g of [s.groups.flat, s.groups.lines, s.groups.buildings]) for (const c of g.children) c.visible = visible[c.name] !== false;
     s.render();
-  }, [highlight, visible, r, ind, style.agg, style.color]);
+  }, [highlight, visible, r, ind, style.agg, style.fillFor]);
 
   if (failed) return <div class="map-wrap map3d-fail">{t('map3d.noWebgl')}</div>;
   return (

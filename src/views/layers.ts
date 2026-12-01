@@ -13,7 +13,10 @@ export const NET_COLOR = { internal: '#d0621b', external: '#b3261e', dangle: '#7
 export interface MapStyle {
   indicator: 'FSI' | 'GSI';
   agg: 'lot' | 'island';
-  color: (v: number | null) => string;
+  /** Colour by indicator (scale) or by k-means cluster. */
+  mode: 'indicator' | 'cluster';
+  /** Fill of a lot or island in the current mode (shared by 2D and 3D). */
+  fillFor: (kind: 'lot' | 'island', id: string) => string;
   greyBy: 'levels' | 'height';
   greyMax: number;
 }
@@ -84,14 +87,14 @@ export function resultLayers(r: CleanResult, hiddenFixTypes: string[], ind?: Ind
     key: s.id,
     kind: 'poly',
     parts: s.geom,
-    fill: colorIslands ? style!.color(ind!.islands.get(s.id)?.[style!.indicator] ?? null) : undefined,
+    fill: colorIslands ? style!.fillFor('island', s.id) : undefined,
     tip: () => islandTip(r, ind, s.id),
   }));
   const lots: MapFeature[] = r.lots.map((l) => ({
     key: l.id,
     kind: 'poly',
     parts: l.geom,
-    fill: colorLots ? style!.color(ind!.lots.get(l.id)?.[style!.indicator] ?? null) : undefined,
+    fill: colorLots ? style!.fillFor('lot', l.id) : undefined,
     tip: () => lotTip(r, ind, l.id),
   }));
   const buildings: MapFeature[] = r.buildings.map((b) => {

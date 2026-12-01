@@ -5,11 +5,15 @@ import { indicators } from './analysis';
 
 export type MapIndicator = 'FSI' | 'GSI';
 export type MapAgg = 'lot' | 'island';
-export type MapView3 = '2d' | '3d' | 'split';
+export type MapView3 = '2d' | '3d' | 'split' | 'spacemate';
 
 export const mapIndicator = signal<MapIndicator>('FSI');
 export const mapAgg = signal<MapAgg>('lot');
 export const mapViewMode = signal<MapView3>('2d');
+/** Map colours: by indicator (default) or by k-means cluster. */
+export const mapColorMode = signal<'indicator' | 'cluster'>('indicator');
+/** Spacemate beside the map (default on wide screens). */
+export const spacemateBeside = signal<boolean>(typeof window !== 'undefined' && window.innerWidth >= 1400);
 /** User-set colour domain; null = observed range. */
 export const userDomain = signal<Domain | null>(null);
 /** Buildings shaded by levels or by height (m). */

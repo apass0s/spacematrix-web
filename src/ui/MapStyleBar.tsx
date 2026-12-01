@@ -2,7 +2,7 @@
 // building greys, and the 2D / 3D / split view switch.
 import { useState } from 'preact/hooks';
 import { fmt, t } from '../i18n';
-import { greyBy, mapAgg, mapIndicator, mapViewMode, observedDomain, userDomain, type MapAgg, type MapIndicator, type MapView3 } from '../store/mapStyle';
+import { greyBy, mapAgg, mapColorMode, mapIndicator, mapViewMode, observedDomain, spacemateBeside, userDomain, type MapAgg, type MapIndicator, type MapView3 } from '../store/mapStyle';
 
 function Seg<T extends string>({ label, value, options, onChange, text }: { label: string; value: T; options: T[]; onChange: (v: T) => void; text: (v: T) => string }) {
   return (
@@ -26,7 +26,12 @@ export function MapStyleBar() {
   const setHi = (x: number) => (userDomain.value = [Math.min(lo, x - 1e-6), x]);
   return (
     <div class="style-bar">
-      <Seg<MapView3> label={t('style.view')} value={mapViewMode.value} options={['2d', '3d', 'split']} onChange={(v) => (mapViewMode.value = v)} text={(v) => t(`style.view.${v}`)} />
+      <Seg<MapView3> label={t('style.view')} value={mapViewMode.value} options={['2d', '3d', 'split', 'spacemate']} onChange={(v) => (mapViewMode.value = v)} text={(v) => t(`style.view.${v}`)} />
+      <label class="inline small" hidden={mapViewMode.value === 'spacemate'}>
+        <input type="checkbox" checked={spacemateBeside.value} onChange={() => (spacemateBeside.value = !spacemateBeside.value)} />
+        {t('style.smBeside')}
+      </label>
+      <Seg<'indicator' | 'cluster'> label={t('style.color')} value={mapColorMode.value} options={['indicator', 'cluster']} onChange={(v) => (mapColorMode.value = v)} text={(v) => t(`style.color.${v}`)} />
       <Seg<MapIndicator> label={t('style.indicator')} value={mapIndicator.value} options={['FSI', 'GSI']} onChange={(v) => (mapIndicator.value = v)} text={(v) => v} />
       <Seg<MapAgg> label={t('style.aggregation')} value={mapAgg.value} options={['lot', 'island']} onChange={(v) => (mapAgg.value = v)} text={(v) => t(v === 'lot' ? 'entity.lot' : 'entity.island')} />
       <button class={`btn small ${open ? 'active' : 'ghost'}`} aria-expanded={open} onClick={() => setOpen(!open)}>

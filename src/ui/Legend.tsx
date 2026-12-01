@@ -2,7 +2,8 @@
 // building heights/levels. Shared by the 2D and 3D maps.
 import { fmt, t } from '../i18n';
 import { indicators } from '../store/analysis';
-import { domain, greyBy, greyMax, mapAgg, mapIndicator, userDomain } from '../store/mapStyle';
+import { clusterColor, clusters } from '../store/clusters';
+import { domain, greyBy, greyMax, mapAgg, mapColorMode, mapIndicator, userDomain } from '../store/mapStyle';
 import { gradientCss, greyGradientCss, legendTicks, NO_DATA } from '../views/scales';
 
 export function Legend() {
@@ -19,6 +20,21 @@ export function Legend() {
       <p class="legend-fabric">
         <strong>{t('entity.fabric')}</strong> — {k}: {v === null ? '—' : fmt(v, 2)} · N: {f.N === null ? '—' : fmt(f.N, 3)} m/m² ({f.N === null ? '—' : fmt(f.N * 10000, 0)} m/ha)
       </p>
+      {mapColorMode.value === 'cluster' ? (
+        <div class="legend-item">
+          <span class="legend-label">{t('legend.clusters', { agg: t(mapAgg.value === 'lot' ? 'legend.byLot' : 'legend.byIsland') })}</span>
+          <span class="swatches">
+            {(mapAgg.value === 'lot' ? clusters.value?.lots : clusters.value?.islands)?.rows.map((r) => (
+              <span key={r.label} class="inline">
+                <span class="swatch" style={{ background: clusterColor(r.label) }} /> {r.label + 1}
+              </span>
+            ))}
+            <span class="inline muted">
+              <span class="swatch" style={{ background: clusterColor(undefined) }} /> {t('legend.unclustered')}
+            </span>
+          </span>
+        </div>
+      ) : (
       <div class="legend-item">
         <span class="legend-label">
           {k} — {t(mapAgg.value === 'lot' ? 'legend.byLot' : 'legend.byIsland')}
@@ -34,6 +50,7 @@ export function Legend() {
           <span class="swatch" style={{ background: NO_DATA }} /> {t('legend.noData')}
         </span>
       </div>
+      )}
       <div class="legend-item">
         <span class="legend-label">{t(greyBy.value === 'levels' ? 'legend.greyLevels' : 'legend.greyHeight')}</span>
         <span class="bar" style={{ background: greyGradientCss() }} />
