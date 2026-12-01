@@ -25,6 +25,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: npm run format:check
       # Real-data tests skip automatically: ./dados is not in the repository.
       - run: npm test
       - name: Build

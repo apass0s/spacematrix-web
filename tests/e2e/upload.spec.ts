@@ -3,7 +3,12 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 const DIR = join(process.cwd(), 'dados');
-const FILES = { buildings: 'edificacoes.dxf', lots: 'lotes.dxf', external: 'externas.dxf', internal: 'internas.dxf' };
+const FILES = {
+  buildings: 'edificacoes.dxf',
+  lots: 'lotes.dxf',
+  external: 'externas.dxf',
+  internal: 'internas.dxf',
+};
 const available = Object.values(FILES).every((f) => existsSync(join(DIR, f)));
 
 test.skip(!available, 'needs ./dados');
@@ -28,7 +33,9 @@ test('upload → correction report → accept → main map', async ({ page }) =>
   await page.getByRole('button', { name: 'Ler arquivos' }).click();
 
   // Step 2: report
-  await expect(page.getByRole('heading', { name: 'Relatório de correções' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Relatório de correções' })).toBeVisible({
+    timeout: 30_000,
+  });
   const side = page.locator('.sidebar');
   await expect(side).toContainText(/325\.979,[0-9] m²/);
   await expect(side.locator('.kv').first()).toContainText('24');
@@ -41,7 +48,10 @@ test('upload → correction report → accept → main map', async ({ page }) =>
   await expect(side.locator('.fix-row.selected')).toHaveCount(1);
 
   // CSV download
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Baixar CSV' }).click()]);
+  const [dl] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Baixar CSV' }).click(),
+  ]);
   const csv = readFileSync((await dl.path())!, 'utf8');
   expect(csv.split('\n')[0]).toContain('id,type,severity');
   expect(csv).toContain('gapClosed');
@@ -58,16 +68,37 @@ test('upload → correction report → accept → main map', async ({ page }) =>
 
   // fabric indicators: with the default 1 level, FSI = GSI; N ≈ (3,808.9 + 3,321.3/2)/325,979 ≈ 0.0168
   const panel = page.locator('.kv.ind');
-  const ind = async (name: string) => parseFloat((await panel.locator(`dt:text-is("${name}") + dd`).innerText()).replace(/,/g, ''));
+  const ind = async (name: string) =>
+    parseFloat((await panel.locator(`dt:text-is("${name}") + dd`).innerText()).replace(/,/g, ''));
   const gsi = await ind('GSI');
   expect(gsi).toBeGreaterThan(0.12);
   expect(await ind('FSI')).toBeCloseTo(gsi, 3);
   expect(await ind('N')).toBeCloseTo(0.0168, 3);
 
+  // info dialog: paraphrase with the printed page and the full reference (APA in English)
+  await page.getByRole('button', { name: 'About: FSI — building intensity' }).click();
+  const dlg = page.getByRole('dialog');
+  await expect(dlg).toContainText('p. 96 (FSI)');
+  await expect(dlg).toContainText('Berghauser Pont, M., & Haupt, P. (2023)');
+  await expect(dlg).toContainText('not affiliated with the authors or the publisher');
+  await page.keyboard.press('Escape');
+  await expect(dlg).toHaveCount(0);
+  await page.getByRole('button', { name: 'About', exact: true }).click();
+  await expect(page.getByRole('dialog')).toContainText('About / References');
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /About: How to read the Spacemate/ })
+    .click();
+  await expect(page.getByRole('dialog').last()).toContainText('p. 99');
+  await page.screenshot({ path: 'test-results/info.png' });
+  await page.keyboard.press('Escape'); // closes the info dialog only
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+
   // height editing: all buildings → 2 levels → FSI doubles; undo restores
   await page.getByRole('button', { name: 'All', exact: true }).click();
   await expect(page.locator('#heights-title ~ p').first()).toContainText('353');
-  await page.getByLabel('Number of levels').first().check();
+  await page.getByRole('radio', { name: 'Number of levels', exact: true }).check();
   await page.locator('#height-value').fill('2');
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await expect.poll(() => ind('FSI')).toBeCloseTo(2 * gsi, 3);
@@ -80,7 +111,8 @@ test('upload → correction report → accept → main map', async ({ page }) =>
 
   // legend: fabric line follows the selected indicator
   const legend = page.locator('.legend');
-  await expect(legend).toContainText(/Fabric — FSI: 0\.26 · N: 0\.017 m\/m² \(168 m\/ha\)/);
+  await expect(legend.locator('.legend-fabric')).toHaveText('Fabric — FSI: 0.26 · N: 0.017 m/m²');
+  await expect(legend).not.toContainText('m/ha');
   await page.getByRole('radio', { name: 'GSI' }).click();
   await expect(legend).toContainText(/Fabric — GSI: 0\.13/);
   await page.getByRole('radio', { name: 'Island', exact: true }).click();
@@ -141,12 +173,17 @@ test('upload → correction report → accept → main map', async ({ page }) =>
   await page.locator('table.grid tbody tr').nth(2).click();
   await expect(sm).toContainText(/Highlight: lot L\d{3} → island I\d{2} → fabric/);
   await expect(sm.locator('svg polyline[stroke-width="3"]')).toHaveCount(1);
-  await sm.getByText('Clustering (k-means)').click();
+  await sm.locator('.cluster-card > summary').click();
   await sm.getByRole('button', { name: 'Suggest k' }).first().click();
   await expect(sm).toContainText(/best silhouette: k = \d/);
   await sm.getByLabel('Colour 2D/3D maps by cluster').check();
-  const [svg] = await Promise.all([page.waitForEvent('download'), sm.getByRole('button', { name: 'SVG', exact: true }).click()]);
-  expect(readFileSync((await svg.path())!, 'utf8')).toMatch(/^<svg[^>]+xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+  const [svg] = await Promise.all([
+    page.waitForEvent('download'),
+    sm.getByRole('button', { name: 'SVG', exact: true }).click(),
+  ]);
+  expect(readFileSync((await svg.path())!, 'utf8')).toMatch(
+    /^<svg[^>]+xmlns="http:\/\/www\.w3\.org\/2000\/svg"/,
+  );
   await page.screenshot({ path: 'test-results/spacemate.png' });
   await page.getByRole('radio', { name: '2D', exact: true }).click();
   await expect(page.locator('.legend')).toContainText('k-means clusters by lot');
@@ -161,14 +198,17 @@ test('upload → correction report → accept → main map', async ({ page }) =>
   const cmp = page.locator('table.compare');
   await expect(cmp).toBeVisible({ timeout: 20_000 });
   await expect(cmp).toContainText('I01');
-  await expect(page.locator('section[aria-labelledby="compare-title"]')).toContainText(/building\(s\) generated; 0 lot\(s\) limited by L_max/);
+  await expect(page.locator('section[aria-labelledby="compare-title"]')).toContainText(
+    /building\(s\) generated; 0 lot\(s\) limited by L_max/,
+  );
   // every lot of I01 now has FSI ≈ 1.8 (footprints within 0.5 %)
   await page.getByRole('tab', { name: /Lots/ }).click();
-  const fsiOfI01 = await page.locator('table.grid tbody tr').evaluateAll((rows) =>
-    rows
-      .map((r) => [...r.querySelectorAll('td')].map((td) => td.textContent ?? ''))
-      .filter((c) => c[1] === 'I01')
-      .map((c) => parseFloat(c[6]!.replace(/,/g, ''))), // columns: ID, Island, A, B, F, GSI, FSI, L, …
+  const fsiOfI01 = await page.locator('table.grid tbody tr').evaluateAll(
+    (rows) =>
+      rows
+        .map((r) => [...r.querySelectorAll('td')].map((td) => td.textContent ?? ''))
+        .filter((c) => c[1] === 'I01')
+        .map((c) => parseFloat(c[6]!.replace(/,/g, ''))), // columns: ID, Island, A, B, F, GSI, FSI, L, …
   );
   expect(fsiOfI01.length).toBeGreaterThan(5);
   for (const f of fsiOfI01) expect(Math.abs(f / 1.8 - 1)).toBeLessThanOrEqual(0.006);
@@ -177,11 +217,17 @@ test('upload → correction report → accept → main map', async ({ page }) =>
   await expect(sm.locator('line[marker-end]')).toHaveCount(2);
   await page.screenshot({ path: 'test-results/design.png' });
   // exports
-  const [dxf] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export DXF' }).click()]);
+  const [dxf] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export DXF' }).click(),
+  ]);
   const dxfText = readFileSync((await dxf.path())!, 'utf8');
   expect(dxfText).toContain('AC1009');
   expect(dxfText).toContain('PROPOSTA_I01');
-  const [gj] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export GeoJSON' }).click()]);
+  const [gj] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export GeoJSON' }).click(),
+  ]);
   const geo = JSON.parse(readFileSync((await gj.path())!, 'utf8'));
   expect(geo.features.length).toBe(fsiOfI01.length);
   expect(geo.features[0].geometry.coordinates[0][0][0][0]).toBeGreaterThan(686000); // world coordinates
@@ -190,15 +236,23 @@ test('upload → correction report → accept → main map', async ({ page }) =>
   await page.getByRole('button', { name: 'Generate proposal' }).click();
   const props = page.locator('ul.proposal-list li');
   await expect(props).toHaveCount(3); // existing + 2 proposals
-  await expect(page.locator('section[aria-labelledby="compare-title"]')).toContainText('Front setback applied to 16 lot(s)');
+  await expect(page.locator('section[aria-labelledby="compare-title"]')).toContainText(
+    'Front setback applied to 16 lot(s)',
+  );
   await page.screenshot({ path: 'test-results/design-panel.png' });
-  await props.nth(2).getByRole('button', { name: /Delete/ }).click();
+  await props
+    .nth(2)
+    .getByRole('button', { name: /Delete/ })
+    .click();
   await expect(props).toHaveCount(2);
   await page.getByLabel('Scenario').selectOption('existing');
 
   // project: download JSON, start over, reopen → heights kept
   await page.getByRole('button', { name: 'Project' }).click();
-  const [pj] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Download file/ }).click()]);
+  const [pj] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: /Download file/ }).click(),
+  ]);
   const projectPath = (await pj.path())!;
   const saved = JSON.parse(readFileSync(projectPath, 'utf8'));
   expect(Object.keys(saved.heights).length).toBe(353);

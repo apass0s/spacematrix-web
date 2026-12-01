@@ -24,12 +24,16 @@ export function colorScale(domain: Domain) {
   const [a, b] = domain;
   const span = b - a || 1;
   const t = (v: number) => Math.max(0, Math.min(1, (v - a) / span));
-  return (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? NO_DATA : interpolateViridis(t(v)));
+  return (v: number | null | undefined) =>
+    v === null || v === undefined || !Number.isFinite(v) ? NO_DATA : interpolateViridis(t(v));
 }
 
 /** CSS gradient for a colour bar. */
 export function gradientCss(steps = 10): string {
-  const stops = Array.from({ length: steps + 1 }, (_, i) => `${interpolateViridis(i / steps)} ${(i / steps) * 100}%`);
+  const stops = Array.from(
+    { length: steps + 1 },
+    (_, i) => `${interpolateViridis(i / steps)} ${(i / steps) * 100}%`,
+  );
   return `linear-gradient(to right, ${stops.join(', ')})`;
 }
 

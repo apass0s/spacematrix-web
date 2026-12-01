@@ -9,12 +9,24 @@ import { summarize } from '../../src/clean/report';
 import { intersection, mpArea } from '../../src/geom/jsts';
 
 const DIR = join(__dirname, '../../dados');
-const FILES: Record<Role, string> = { buildings: 'edificacoes.dxf', lots: 'lotes.dxf', external: 'externas.dxf', internal: 'internas.dxf' };
+const FILES: Record<Role, string> = {
+  buildings: 'edificacoes.dxf',
+  lots: 'lotes.dxf',
+  external: 'externas.dxf',
+  internal: 'internas.dxf',
+};
 const available = Object.values(FILES).every((f) => existsSync(join(DIR, f)));
 
 describe.skipIf(!available)('cleaning real data', () => {
   const raw = available
-    ? buildDataset((Object.keys(FILES) as Role[]).map((role) => ({ role, name: FILES[role], bytes: new Uint8Array(readFileSync(join(DIR, FILES[role]))), units: 'auto' as const })))
+    ? buildDataset(
+        (Object.keys(FILES) as Role[]).map((role) => ({
+          role,
+          name: FILES[role],
+          bytes: new Uint8Array(readFileSync(join(DIR, FILES[role]))),
+          units: 'auto' as const,
+        })),
+      )
     : null!;
   const t0 = performance.now();
   const r = available ? clean(raw) : null!;
@@ -37,7 +49,9 @@ describe.skipIf(!available)('cleaning real data', () => {
   });
 
   it('Σl_i ≈ 3,809 m, within the length changes reported by the cleaning', () => {
-    const changed = r.fixes.filter((f) => f.target === 'network' && f.unit === 'm').reduce((a, f) => a + Math.abs(f.delta ?? 0), 0);
+    const changed = r.fixes
+      .filter((f) => f.target === 'network' && f.unit === 'm')
+      .reduce((a, f) => a + Math.abs(f.delta ?? 0), 0);
     expect(Math.abs(r.fabric.lInternal - 3809.3)).toBeLessThanOrEqual(changed + 0.05);
     expect(Math.abs(r.fabric.lInternal - 3809.3)).toBeLessThan(5);
   });
@@ -46,14 +60,26 @@ describe.skipIf(!available)('cleaning real data', () => {
     // §1 listed 5 "gaps" of 0.1–0.5 m by distance; two of them (and line 0's end) actually cross the
     // street they meet, so they are overshoots, pruned as short dangles.
     expect(s.gapClosed?.n).toBe(4);
-    const dangles = r.fixes.filter((f) => f.type === 'shortDangleRemoved').map((f) => Math.round((f.before ?? 0) * 100) / 100);
+    const dangles = r.fixes
+      .filter((f) => f.type === 'shortDangleRemoved')
+      .map((f) => Math.round((f.before ?? 0) * 100) / 100);
     expect(dangles.sort()).toEqual([0.46, 0.53]);
     expect(s.longDangleKept).toBeUndefined();
   });
 
   it('keeps every lot and building except the reported spurious ones; lots become a partition', () => {
     const removed = (target: string) =>
-      r.fixes.filter((f) => f.target === target && ['tinyRemoved', 'sliverRemoved', 'duplicateRemoved', 'lotOutsideFabric', 'buildingOutsideFabric'].includes(f.type)).length;
+      r.fixes.filter(
+        (f) =>
+          f.target === target &&
+          [
+            'tinyRemoved',
+            'sliverRemoved',
+            'duplicateRemoved',
+            'lotOutsideFabric',
+            'buildingOutsideFabric',
+          ].includes(f.type),
+      ).length;
     expect(r.lots.length + removed('lot')).toBe(296);
     expect(r.buildings.length + removed('building')).toBe(354);
     expect(removed('lot')).toBe(1); // a 0.88 m² hatch

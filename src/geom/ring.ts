@@ -19,7 +19,8 @@ export function polygonArea(rings: Pt[][]): number {
 
 export function lineLength(pts: Pt[], closed = false): number {
   let l = 0;
-  for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]);
+  for (let i = 1; i < pts.length; i++)
+    l += Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]);
   if (closed && pts.length > 1) {
     const a = pts[pts.length - 1]!;
     const b = pts[0]!;

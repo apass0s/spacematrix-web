@@ -14,7 +14,11 @@ export interface HeightSettings {
   subFloorAsOne: boolean;
 }
 
-export const DEFAULT_HEIGHT_SETTINGS: HeightSettings = { floorToFloor: 3, defaultLevels: 1, subFloorAsOne: false };
+export const DEFAULT_HEIGHT_SETTINGS: HeightSettings = {
+  floorToFloor: 3,
+  defaultLevels: 1,
+  subFloorAsOne: false,
+};
 
 /** A value entered by the user for one building, in the mode active when it was entered. */
 export interface HeightEntry {
@@ -35,7 +39,13 @@ export interface BuildingLevels {
 }
 
 export function levelsOf(entry: HeightEntry | undefined, s: HeightSettings): Omit<BuildingLevels, 'gfa'> {
-  if (!entry) return { levels: s.defaultLevels, height: s.defaultLevels * s.floorToFloor, set: false, belowFloor: false };
+  if (!entry)
+    return {
+      levels: s.defaultLevels,
+      height: s.defaultLevels * s.floorToFloor,
+      set: false,
+      belowFloor: false,
+    };
   if (entry.mode === 'levels') {
     const levels = Math.max(0, Math.floor(entry.value));
     return { levels, height: levels * s.floorToFloor, set: true, belowFloor: false };
@@ -88,9 +98,19 @@ export function ratios(A: number, B: number, F: number, n: number): Ind {
   return { A, B, F, GSI, FSI, L: GSI > 0 ? FSI / GSI : null, OSR: FSI > 0 ? (1 - GSI) / FSI : null, n };
 }
 
-export function computeIndicators(r: CleanResult, heights: Heights, s: HeightSettings, overrides?: Map<string, BuildingLevels>): Indicators {
+export function computeIndicators(
+  r: CleanResult,
+  heights: Heights,
+  s: HeightSettings,
+  overrides?: Map<string, BuildingLevels>,
+): Indicators {
   const buildings = new Map<string, BuildingLevels>();
-  const acc = (m: Map<string, { B: number; F: number; n: number }>, k: string | null, b: number, f: number) => {
+  const acc = (
+    m: Map<string, { B: number; F: number; n: number }>,
+    k: string | null,
+    b: number,
+    f: number,
+  ) => {
     if (!k) return;
     const v = m.get(k) ?? { B: 0, F: 0, n: 0 };
     v.B += b;
@@ -121,7 +141,11 @@ export function computeIndicators(r: CleanResult, heights: Heights, s: HeightSet
   for (const i of r.islands) {
     const v = islAcc.get(i.id) ?? { B: 0, F: 0, n: 0 };
     const lotsArea = i.lotIds.reduce((a, id) => a + (lotArea.get(id) ?? 0), 0);
-    islands.set(i.id, { ...ratios(i.area, v.B, v.F, v.n), lotsArea, T: i.area > 0 ? 1 - lotsArea / i.area : null });
+    islands.set(i.id, {
+      ...ratios(i.area, v.B, v.F, v.n),
+      lotsArea,
+      T: i.area > 0 ? 1 - lotsArea / i.area : null,
+    });
   }
   const Af = r.fabric.area;
   const fabric: FabricInd = {

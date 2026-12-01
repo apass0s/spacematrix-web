@@ -26,7 +26,18 @@ describe('reader', () => {
 describe('HATCH', () => {
   it('reads a polyline path with a bulge (semicircle outward on one side)', () => {
     // square 10×10, CCW; edge (10,0)→(10,10) is a CCW semicircle bulging to x = 15
-    const r = parseDxfText(dxf([hatchPoly([[[0, 0], [10, 0, 1], [10, 10], [0, 10]]])]));
+    const r = parseDxfText(
+      dxf([
+        hatchPoly([
+          [
+            [0, 0],
+            [10, 0, 1],
+            [10, 10],
+            [0, 10],
+          ],
+        ]),
+      ]),
+    );
     expect(r.polygons).toHaveLength(1);
     const area = polygonArea(r.polygons[0]!.rings);
     expect(area).toBeCloseTo(100 + (Math.PI * 25) / 2, 0);
@@ -34,9 +45,22 @@ describe('HATCH', () => {
   });
 
   it('sorts several paths into outer ring and hole by containment, in any order', () => {
-    const outer: [number, number][] = [[0, 0], [20, 0], [20, 20], [0, 20]];
-    const hole: [number, number][] = [[5, 5], [15, 5], [15, 15], [5, 15]];
-    for (const paths of [[outer, hole], [hole, outer]]) {
+    const outer: [number, number][] = [
+      [0, 0],
+      [20, 0],
+      [20, 20],
+      [0, 20],
+    ];
+    const hole: [number, number][] = [
+      [5, 5],
+      [15, 5],
+      [15, 15],
+      [5, 15],
+    ];
+    for (const paths of [
+      [outer, hole],
+      [hole, outer],
+    ]) {
       const r = parseDxfText(dxf([hatchPoly(paths)]));
       expect(r.polygons).toHaveLength(1);
       expect(r.polygons[0]!.rings).toHaveLength(2);
@@ -45,10 +69,30 @@ describe('HATCH', () => {
   });
 
   it('splits disjoint outer paths into separate polygons; island inside hole is a new polygon', () => {
-    const a: [number, number][] = [[0, 0], [30, 0], [30, 30], [0, 30]];
-    const hole: [number, number][] = [[5, 5], [25, 5], [25, 25], [5, 25]];
-    const island: [number, number][] = [[10, 10], [20, 10], [20, 20], [10, 20]];
-    const far: [number, number][] = [[100, 0], [110, 0], [110, 10], [100, 10]];
+    const a: [number, number][] = [
+      [0, 0],
+      [30, 0],
+      [30, 30],
+      [0, 30],
+    ];
+    const hole: [number, number][] = [
+      [5, 5],
+      [25, 5],
+      [25, 25],
+      [5, 25],
+    ];
+    const island: [number, number][] = [
+      [10, 10],
+      [20, 10],
+      [20, 20],
+      [10, 20],
+    ];
+    const far: [number, number][] = [
+      [100, 0],
+      [110, 0],
+      [110, 10],
+      [100, 10],
+    ];
     const r = parseDxfText(dxf([hatchPoly([island, far, a, hole])]));
     const areas = r.polygons.map((p) => polygonArea(p.rings)).sort((x, y) => x - y);
     expect(areas).toEqual([100, 100, 500]);
@@ -87,22 +131,73 @@ describe('HATCH', () => {
 
 describe('lines', () => {
   it('LWPOLYLINE: closed flag, bulge length', () => {
-    const r = parseDxfText(dxf([lwpoly([[0, 0, 1], [10, 0]], false), lwpoly([[0, 0], [1, 0], [1, 1]], true)]));
+    const r = parseDxfText(
+      dxf([
+        lwpoly(
+          [
+            [0, 0, 1],
+            [10, 0],
+          ],
+          false,
+        ),
+        lwpoly(
+          [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+          ],
+          true,
+        ),
+      ]),
+    );
     expect(lineLength(r.lines[0]!.pts)).toBeCloseTo(Math.PI * 5, 1);
     expect(r.lines[1]!.closed).toBe(true);
   });
 
   it('POLYLINE with VERTEX/SEQEND, LINE, ARC, CIRCLE', () => {
     const poly: G[] = [
-      [0, 'POLYLINE'], [8, 'L1'], [66, 1], [70, 1],
-      [0, 'VERTEX'], [8, 'L1'], [10, 0], [20, 0],
-      [0, 'VERTEX'], [8, 'L1'], [10, 4], [20, 0],
-      [0, 'VERTEX'], [8, 'L1'], [10, 4], [20, 3],
+      [0, 'POLYLINE'],
+      [8, 'L1'],
+      [66, 1],
+      [70, 1],
+      [0, 'VERTEX'],
+      [8, 'L1'],
+      [10, 0],
+      [20, 0],
+      [0, 'VERTEX'],
+      [8, 'L1'],
+      [10, 4],
+      [20, 0],
+      [0, 'VERTEX'],
+      [8, 'L1'],
+      [10, 4],
+      [20, 3],
       [0, 'SEQEND'],
     ];
-    const line: G[] = [[0, 'LINE'], [8, 'L2'], [10, 0], [20, 0], [11, 3], [21, 4]];
-    const arc: G[] = [[0, 'ARC'], [8, 'L2'], [10, 0], [20, 0], [40, 2], [50, 0], [51, 180]];
-    const circ: G[] = [[0, 'CIRCLE'], [8, 'L2'], [10, 0], [20, 0], [40, 1]];
+    const line: G[] = [
+      [0, 'LINE'],
+      [8, 'L2'],
+      [10, 0],
+      [20, 0],
+      [11, 3],
+      [21, 4],
+    ];
+    const arc: G[] = [
+      [0, 'ARC'],
+      [8, 'L2'],
+      [10, 0],
+      [20, 0],
+      [40, 2],
+      [50, 0],
+      [51, 180],
+    ];
+    const circ: G[] = [
+      [0, 'CIRCLE'],
+      [8, 'L2'],
+      [10, 0],
+      [20, 0],
+      [40, 1],
+    ];
     const r = parseDxfText(dxf([poly, line, arc, circ]));
     expect(r.lines).toHaveLength(4);
     expect(lineLength(r.lines[0]!.pts, true)).toBeCloseTo(12, 9);
@@ -114,16 +209,45 @@ describe('lines', () => {
 
   it('expands INSERT recursively with base point, scale, rotation; layer 0 inherits', () => {
     const blockA: G[] = [
-      [0, 'BLOCK'], [8, '0'], [2, 'SQ'], [10, 5], [20, 5],
-      ...lwpoly([[5, 5], [6, 5], [6, 6], [5, 6]], true),
+      [0, 'BLOCK'],
+      [8, '0'],
+      [2, 'SQ'],
+      [10, 5],
+      [20, 5],
+      ...lwpoly(
+        [
+          [5, 5],
+          [6, 5],
+          [6, 6],
+          [5, 6],
+        ],
+        true,
+      ),
       [0, 'ENDBLK'],
     ];
     const blockB: G[] = [
-      [0, 'BLOCK'], [8, '0'], [2, 'NEST'], [10, 0], [20, 0],
-      [0, 'INSERT'], [8, '0'], [2, 'SQ'], [10, 0], [20, 0],
+      [0, 'BLOCK'],
+      [8, '0'],
+      [2, 'NEST'],
+      [10, 0],
+      [20, 0],
+      [0, 'INSERT'],
+      [8, '0'],
+      [2, 'SQ'],
+      [10, 0],
+      [20, 0],
       [0, 'ENDBLK'],
     ];
-    const ins: G[] = [[0, 'INSERT'], [8, 'BLD'], [2, 'NEST'], [10, 100], [20, 100], [41, 2], [42, 2], [50, 90]];
+    const ins: G[] = [
+      [0, 'INSERT'],
+      [8, 'BLD'],
+      [2, 'NEST'],
+      [10, 100],
+      [20, 100],
+      [41, 2],
+      [42, 2],
+      [50, 90],
+    ];
     const r = parseDxfText(dxf([ins], { blocks: [blockA, blockB] }));
     expect(r.lines).toHaveLength(1);
     expect(r.lines[0]!.layer).toBe('BLD');
@@ -135,7 +259,16 @@ describe('lines', () => {
   });
 
   it('mirrors X for extrusion (0,0,-1)', () => {
-    const e = [...lwpoly([[1, 0], [2, 0]], false), [230, -1] as G];
+    const e = [
+      ...lwpoly(
+        [
+          [1, 0],
+          [2, 0],
+        ],
+        false,
+      ),
+      [230, -1] as G,
+    ];
     const r = parseDxfText(dxf([e]));
     expect(r.lines[0]!.pts[0]![0]).toBeCloseTo(-1, 9);
   });
@@ -159,8 +292,35 @@ describe('units', () => {
 
 describe('dataset', () => {
   it('shifts to a whole-metre local origin and builds polygons from closed polylines', () => {
-    const b = dxf([lwpoly([[1000.5, 2000.5], [1010.5, 2000.5], [1010.5, 2010.5], [1000.5, 2010.5]], true)], { insunits: 6 });
-    const e = dxf([lwpoly([[990, 1990], [1100, 1990], [1100, 2100], [990, 2100], [990, 1990]], false)], { insunits: 6 });
+    const b = dxf(
+      [
+        lwpoly(
+          [
+            [1000.5, 2000.5],
+            [1010.5, 2000.5],
+            [1010.5, 2010.5],
+            [1000.5, 2010.5],
+          ],
+          true,
+        ),
+      ],
+      { insunits: 6 },
+    );
+    const e = dxf(
+      [
+        lwpoly(
+          [
+            [990, 1990],
+            [1100, 1990],
+            [1100, 2100],
+            [990, 2100],
+            [990, 1990],
+          ],
+          false,
+        ),
+      ],
+      { insunits: 6 },
+    );
     const ds = buildDataset([
       { role: 'buildings', name: 'b.dxf', bytes: enc(b), units: 'auto' },
       { role: 'external', name: 'e.dxf', bytes: enc(e), units: 'auto' },

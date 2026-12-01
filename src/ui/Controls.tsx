@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import type { Signal } from '@preact/signals';
 import { busy, params, runClean } from '../store/app';
 import { NET_COLOR, NET_DASH } from '../views/layers';
+import { SEVERITY_COLOR } from './fixText';
 
 type NumKey = { [K in keyof CleanParams]: CleanParams[K] extends number ? K : never }[keyof CleanParams];
 const NUMS: { k: NumKey; unit: string; step: number; pct?: boolean }[] = [
@@ -59,7 +60,12 @@ export function ParamsForm() {
       {RULES.map(({ k, options }) => (
         <label class="param" key={k} title={t(`param.${k}.help`)}>
           <span>{t(`param.${k}`)}</span>
-          <select value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: (e.currentTarget as HTMLSelectElement).value } as CleanParams)}>
+          <select
+            value={draft[k]}
+            onChange={(e) =>
+              setDraft({ ...draft, [k]: (e.currentTarget as HTMLSelectElement).value } as CleanParams)
+            }
+          >
             {options.map((o) => (
               <option value={o} key={o}>
                 {t(`param.${k}.${o}`)}
@@ -82,7 +88,14 @@ export function ParamsForm() {
 }
 
 const LAYERS = ['islands', 'lots', 'buildings', 'network', 'problems'] as const;
-const SWATCH: Record<(typeof LAYERS)[number], string> = { islands: '#f3f1ea', lots: '#e6dfcc', buildings: '#4b5060', network: NET_COLOR.internal, problems: '#e07b00' };
+/** Fill swatches, only meaningful on the report screen (neutral colours). Network and Problems use
+ * several colours, so they are explained by the line key and the severity key instead. */
+const SWATCH: Partial<Record<(typeof LAYERS)[number], string>> = {
+  islands: '#f3f1ea',
+  lots: '#e6dfcc',
+  buildings: '#4b5060',
+};
+const SEVERITIES = ['fix', 'warn', 'info'] as const;
 
 function LineSwatch({ color, dash }: { color: string; dash?: string }) {
   return (
@@ -92,20 +105,44 @@ function LineSwatch({ color, dash }: { color: string; dash?: string }) {
   );
 }
 
-export function LayerToggles({ vis }: { vis: Signal<Record<string, boolean>> }) {
+export function LayerToggles({
+  vis,
+  swatches = false,
+}: {
+  vis: Signal<Record<string, boolean>>;
+  swatches?: boolean;
+}) {
   return (
     <fieldset class="layer-toggles">
       <legend>{t('layers.title')}</legend>
       {LAYERS.map((id) => (
         <label class="inline" key={id}>
-          <input type="checkbox" checked={vis.value[id]} onChange={() => (vis.value = { ...vis.value, [id]: !vis.value[id] })} />
-          <span class="swatch" style={{ background: SWATCH[id] }} aria-hidden="true" />
+          <input
+            type="checkbox"
+            checked={vis.value[id]}
+            onChange={() => (vis.value = { ...vis.value, [id]: !vis.value[id] })}
+          />
+          {swatches && SWATCH[id] && (
+            <span class="swatch" style={{ background: SWATCH[id] }} aria-hidden="true" />
+          )}
           {t(`layers.${id}`)}
         </label>
       ))}
       <p class="small muted legend-net">
-        <LineSwatch color={NET_COLOR.internal} /> {t('net.internal')} <LineSwatch color={NET_COLOR.external} dash={NET_DASH} /> {t('net.external')}{' '}
+        <LineSwatch color={NET_COLOR.internal} /> {t('net.internal')}{' '}
+        <LineSwatch color={NET_COLOR.external} dash={NET_DASH} /> {t('net.external')}{' '}
         <LineSwatch color={NET_COLOR.dangle} /> {t('net.dangle')}
+        {swatches && vis.value.problems && (
+          <>
+            {' · '}
+            {SEVERITIES.map((s) => (
+              <span key={s} class="inline sev">
+                <span class="dot" style={{ background: SEVERITY_COLOR[s] }} aria-hidden="true" />{' '}
+                {t(`severity.${s}`)}
+              </span>
+            ))}
+          </>
+        )}
       </p>
     </fieldset>
   );

@@ -5,7 +5,16 @@ import type { Ind } from '../indicators/compute';
 import { indicators } from './analysis';
 
 /** Okabe–Ito (colourblind-safe), with grey instead of black for the 8th class. */
-export const CLUSTER_COLORS = ['#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7', '#7F7F7F'];
+export const CLUSTER_COLORS = [
+  '#E69F00',
+  '#56B4E9',
+  '#009E73',
+  '#F0E442',
+  '#0072B2',
+  '#D55E00',
+  '#CC79A7',
+  '#7F7F7F',
+];
 export const UNCLUSTERED = '#cfcfcf';
 
 export interface ClusterSettings {
@@ -20,7 +29,17 @@ export interface ClusterSettings {
   useOSR: boolean;
 }
 
-export const clusterSettings = signal<ClusterSettings>({ population: 'separate', kLots: 4, kIslands: 3, kAll: 4, seed: 42, restarts: 10, norm: 'zscore', useL: false, useOSR: false });
+export const clusterSettings = signal<ClusterSettings>({
+  population: 'separate',
+  kLots: 4,
+  kIslands: 3,
+  kAll: 4,
+  seed: 42,
+  restarts: 10,
+  norm: 'zscore',
+  useL: false,
+  useOSR: false,
+});
 
 export interface ClusterRow {
   label: number;
@@ -76,7 +95,12 @@ export function clusterPopulation(items: [string, Ind][], k: number, s: ClusterS
       label,
       n: members.length,
       centroid: { GSI: c[0]!, FSI: c[1]! },
-      mean: { GSI: mean(members.map((m) => m.GSI))!, FSI: mean(members.map((m) => m.FSI))!, L: mean(members.map((m) => m.L)), OSR: mean(members.map((m) => m.OSR)) },
+      mean: {
+        GSI: mean(members.map((m) => m.GSI))!,
+        FSI: mean(members.map((m) => m.FSI))!,
+        L: mean(members.map((m) => m.L)),
+        OSR: mean(members.map((m) => m.OSR)),
+      },
     };
   });
   return { labels, rows, excluded };
@@ -92,7 +116,11 @@ export const clusters = computed(() => {
     const all = clusterPopulation([...lots, ...islands], s.kAll, s);
     return { lots: all, islands: all, together: true as const };
   }
-  return { lots: clusterPopulation(lots, s.kLots, s), islands: clusterPopulation(islands, s.kIslands, s), together: false as const };
+  return {
+    lots: clusterPopulation(lots, s.kLots, s),
+    islands: clusterPopulation(islands, s.kIslands, s),
+    together: false as const,
+  };
 });
 
 /** Silhouette/elbow over k = 2..8 for one population (run on demand: O(n²)). */
@@ -100,9 +128,15 @@ export function suggestFor(pop: 'lots' | 'islands' | 'all') {
   const ind = indicators.value;
   const s = clusterSettings.value;
   if (!ind) return null;
-  const items = pop === 'lots' ? [...ind.lots.entries()] : pop === 'islands' ? [...ind.islands.entries()] : [...ind.lots.entries(), ...ind.islands.entries()];
+  const items =
+    pop === 'lots'
+      ? [...ind.lots.entries()]
+      : pop === 'islands'
+        ? [...ind.islands.entries()]
+        : [...ind.lots.entries(), ...ind.islands.entries()];
   const X = items.map(([, i]) => features(i, s)).filter((x): x is number[] => !!x);
   return suggestK(X, { seed: s.seed, restarts: s.restarts, norm: s.norm, kMin: 2, kMax: 8 });
 }
 
-export const clusterColor = (label: number | undefined) => (label === undefined ? UNCLUSTERED : CLUSTER_COLORS[label % CLUSTER_COLORS.length]!);
+export const clusterColor = (label: number | undefined) =>
+  label === undefined ? UNCLUSTERED : CLUSTER_COLORS[label % CLUSTER_COLORS.length]!;

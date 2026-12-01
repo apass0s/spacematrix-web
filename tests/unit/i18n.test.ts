@@ -23,7 +23,10 @@ describe('i18n', () => {
     const used = new Set<string>();
     for (const f of files) {
       const src = readFileSync(join(root, f), 'utf8');
-      for (const m of src.matchAll(/['"`]((?:warn|error|upload|raw|map|tip|header|role|status|app|report|summary|entity|net|layers|main|input|clean|a11y|param|heights|ind|table|tools|project|settings|modal|legend|style|map3d|sm|design)\.[\w.]+)['"`]/g)) used.add(m[1]!);
+      for (const m of src.matchAll(
+        /['"`]((?:warn|error|upload|raw|map|tip|header|role|status|app|report|summary|entity|net|layers|main|input|clean|a11y|param|heights|ind|table|tools|project|settings|modal|legend|style|map3d|sm|design|info|about|ref|severity)\.[\w.]+)['"`]/g,
+      ))
+        used.add(m[1]!);
     }
     const missing = [...used].filter((k) => !(k in DICTS['pt-BR']));
     expect(missing).toEqual([]);
@@ -31,14 +34,29 @@ describe('i18n', () => {
 
   it('every fix type and flag has its texts', () => {
     const types = Object.keys(SEVERITY);
-    for (const ty of types) for (const pre of ['fix', 'fixdesc', 'fixmsg']) expect(DICTS['pt-BR'][`${pre}.${ty}`], `${pre}.${ty}`).toBeTruthy();
-    for (const f of ['heightNotProvided', 'straddlesLots', 'nearestLot', 'noLot', 'splitAcrossIslands', 'splitPart', 'partlyOutsideFabric', 'proposal', 'limitedByLmax', 'footprintApprox'])
+    for (const ty of types)
+      for (const pre of ['fix', 'fixdesc', 'fixmsg'])
+        expect(DICTS['pt-BR'][`${pre}.${ty}`], `${pre}.${ty}`).toBeTruthy();
+    for (const f of [
+      'heightNotProvided',
+      'straddlesLots',
+      'nearestLot',
+      'noLot',
+      'splitAcrossIslands',
+      'splitPart',
+      'partlyOutsideFabric',
+      'proposal',
+      'limitedByLmax',
+      'footprintApprox',
+    ])
       expect(DICTS.en[`flag.${f}`], f).toBeTruthy();
   });
 
   it('formats numbers by language', () => {
     expect(formatNumber('pt-BR', 1234.5, 2)).toBe('1.234,50');
     expect(formatNumber('en', 1234.5, 2)).toBe('1,234.50');
-    expect(translate('pt-BR', 'warn.polygonsFromPolylines', { count: 3 })).toBe('3 polilinhas fechadas usadas como polígonos.');
+    expect(translate('pt-BR', 'warn.polygonsFromPolylines', { count: 3 })).toBe(
+      '3 polilinhas fechadas usadas como polígonos.',
+    );
   });
 });

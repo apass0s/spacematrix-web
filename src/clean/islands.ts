@@ -1,5 +1,13 @@
 // Islands = faces of the noded network inside the fabric (PROMPT §4 step 7).
-import { centroid, interiorPoint, mpArea, polygonize, sharedBoundaryLength, unionAll, type MPoly } from '../geom/jsts';
+import {
+  centroid,
+  interiorPoint,
+  mpArea,
+  polygonize,
+  sharedBoundaryLength,
+  unionAll,
+  type MPoly,
+} from '../geom/jsts';
 import { bboxOf, pointInRing } from '../geom/ring';
 import type { Pt } from '../dxf/types';
 import type { NetEdge } from '../model/types';
@@ -56,7 +64,16 @@ export function buildIslands(edges: NetEdge[], fabricRing: Pt[], p: CleanParams,
       best.geom = unionAll([best.geom, tiny.geom]);
       best.area = mpArea(best.geom);
     }
-    rep.add({ type: 'faceMerged', target: 'island', src: null, before: tiny.area, after: 0, delta: -tiny.area, unit: 'm2', at: interiorPoint(tiny.geom) });
+    rep.add({
+      type: 'faceMerged',
+      target: 'island',
+      src: null,
+      before: tiny.area,
+      after: 0,
+      delta: -tiny.area,
+      unit: 'm2',
+      at: interiorPoint(tiny.geom),
+    });
   }
   return byCentroid(faces, (f) => f.geom);
 }

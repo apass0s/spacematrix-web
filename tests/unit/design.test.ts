@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { blockOutlines, DEFAULT_DESIGN, footprint, frontSegments, generate, planLot, type DesignParams } from '../../src/design/generate';
+import {
+  blockOutlines,
+  DEFAULT_DESIGN,
+  footprint,
+  frontSegments,
+  generate,
+  planLot,
+  type DesignParams,
+} from '../../src/design/generate';
 import { intersection, mpArea } from '../../src/geom/jsts';
 import type { Pt } from '../../src/dxf/types';
 import { rect } from '../fixtures/rawBuilder';
@@ -8,7 +16,12 @@ const P = (o: Partial<DesignParams>): DesignParams => ({ ...DEFAULT_DESIGN, rand
 
 describe('plan per lot (§8 steps 1–3)', () => {
   it('reaches FSI_max exactly with whole levels, shrinking the footprint (g ≤ GSI_max)', () => {
-    expect(planLot('L1', P({ gsiMax: 0.5, lMax: 10, fsiMax: 2 }))).toMatchObject({ L: 4, g: 0.5, fsi: 2, limitedByLmax: false });
+    expect(planLot('L1', P({ gsiMax: 0.5, lMax: 10, fsiMax: 2 }))).toMatchObject({
+      L: 4,
+      g: 0.5,
+      fsi: 2,
+      limitedByLmax: false,
+    });
     const p = planLot('L1', P({ gsiMax: 0.3, lMax: 10, fsiMax: 2 }));
     expect(p.L).toBe(7);
     expect(p.g).toBeCloseTo(2 / 7, 12);
@@ -16,7 +29,11 @@ describe('plan per lot (§8 steps 1–3)', () => {
     expect(p.fsi).toBe(2);
   });
   it('is limited by L_max when g0 × L_max < FSI_max, and flags it', () => {
-    expect(planLot('L1', P({ gsiMax: 0.2, lMax: 3, fsiMax: 2 }))).toMatchObject({ L: 3, g: 0.2, limitedByLmax: true });
+    expect(planLot('L1', P({ gsiMax: 0.2, lMax: 3, fsiMax: 2 }))).toMatchObject({
+      L: 3,
+      g: 0.2,
+      limitedByLmax: true,
+    });
     expect(planLot('L1', P({ gsiMax: 0.2, lMax: 3, fsiMax: 2 })).fsi).toBeCloseTo(0.6, 12);
   });
   it('randomiser: uniform in [GSI_min, GSI_max], reproducible per seed and lot id', () => {
@@ -32,7 +49,15 @@ describe('plan per lot (§8 steps 1–3)', () => {
     }
   });
   it('optional floor GSI_min ≥ FSI_max / L_max makes every lot reach FSI_max', () => {
-    const p = P({ randomize: true, seed: 3, gsiMax: 0.6, gsiMin: 0.06, lMax: 4, fsiMax: 1.8, gsiMinReachFsi: true });
+    const p = P({
+      randomize: true,
+      seed: 3,
+      gsiMax: 0.6,
+      gsiMin: 0.06,
+      lMax: 4,
+      fsiMax: 1.8,
+      gsiMinReachFsi: true,
+    });
     for (let i = 0; i < 30; i++) expect(planLot(`L${i}`, p).limitedByLmax).toBe(false);
   });
 });

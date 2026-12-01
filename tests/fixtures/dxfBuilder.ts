@@ -3,7 +3,10 @@ export type G = [number, string | number];
 
 const pairs = (gs: G[]) => gs.map(([c, v]) => `${c}\n${v}`).join('\n');
 
-export function dxf(entities: G[][], opts: { insunits?: number; blocks?: G[][]; version?: string } = {}): string {
+export function dxf(
+  entities: G[][],
+  opts: { insunits?: number; blocks?: G[][]; version?: string } = {},
+): string {
   const header: G[] = [
     [0, 'SECTION'],
     [2, 'HEADER'],
@@ -56,7 +59,16 @@ export type Edge =
   | { t: 'arc'; c: [number, number]; r: number; a0: number; a1: number; ccw: boolean };
 
 export function hatchEdges(edges: Edge[]): G[] {
-  const g: G[] = [[0, 'HATCH'], [8, '0'], [2, 'SOLID'], [70, 1], [71, 0], [91, 1], [92, 1], [93, edges.length]];
+  const g: G[] = [
+    [0, 'HATCH'],
+    [8, '0'],
+    [2, 'SOLID'],
+    [70, 1],
+    [71, 0],
+    [91, 1],
+    [92, 1],
+    [93, edges.length],
+  ];
   for (const e of edges) {
     if (e.t === 'line') g.push([72, 1], [10, e.a[0]], [20, e.a[1]], [11, e.b[0]], [21, e.b[1]]);
     else g.push([72, 2], [10, e.c[0]], [20, e.c[1]], [40, e.r], [50, e.a0], [51, e.a1], [73, e.ccw ? 1 : 0]);
@@ -66,7 +78,12 @@ export function hatchEdges(edges: Edge[]): G[] {
 }
 
 export function lwpoly(pts: [number, number, number?][], closed: boolean, layer = '0'): G[] {
-  const g: G[] = [[0, 'LWPOLYLINE'], [8, layer], [90, pts.length], [70, closed ? 1 : 0]];
+  const g: G[] = [
+    [0, 'LWPOLYLINE'],
+    [8, layer],
+    [90, pts.length],
+    [70, closed ? 1 : 0],
+  ];
   for (const [x, y, b] of pts) {
     g.push([10, x], [20, y]);
     if (b) g.push([42, b]);

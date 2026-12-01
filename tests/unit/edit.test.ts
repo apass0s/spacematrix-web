@@ -32,13 +32,20 @@ describe('undo/redo', () => {
 });
 
 describe('heights CSV', () => {
-  const raw = rawOf({ external: rect(0, 0, 100, 100), buildings: [[rect(10, 10, 20, 20)], [rect(60, 60, 70, 70)]] });
+  const raw = rawOf({
+    external: rect(0, 0, 100, 100),
+    buildings: [[rect(10, 10, 20, 20)], [rect(60, 60, 70, 70)]],
+  });
   raw.origin = [1000, 2000];
   const r = clean(raw);
   r.origin = [1000, 2000];
 
   it('round-trips: export → import matches by id', () => {
-    const ind = computeIndicators(r, { [r.buildings[0]!.id]: { mode: 'height', value: 7.5 } }, DEFAULT_HEIGHT_SETTINGS);
+    const ind = computeIndicators(
+      r,
+      { [r.buildings[0]!.id]: { mode: 'height', value: 7.5 } },
+      DEFAULT_HEIGHT_SETTINGS,
+    );
     const csv = exportHeightsCsv(r, ind);
     expect(csv.split('\n')[0]).toBe('id,cx,cy,altura,pavimentos');
     const imp = importHeightsCsv(csv, r);
@@ -60,7 +67,16 @@ describe('heights CSV', () => {
 describe('project file', () => {
   it('round-trips and rejects foreign JSON', () => {
     const raw = rawOf({ external: rect(0, 0, 10, 10) });
-    const p = makeProject({ name: 'x', raw, params: DEFAULT_PARAMS, excludedLayers: {}, heights: { B0001: { mode: 'levels', value: 2 } }, heightSettings: DEFAULT_HEIGHT_SETTINGS, proposals: [], activeProposals: {} });
+    const p = makeProject({
+      name: 'x',
+      raw,
+      params: DEFAULT_PARAMS,
+      excludedLayers: {},
+      heights: { B0001: { mode: 'levels', value: 2 } },
+      heightSettings: DEFAULT_HEIGHT_SETTINGS,
+      proposals: [],
+      activeProposals: {},
+    });
     const back = parseProject(JSON.stringify(p));
     expect(back.heights).toEqual(p.heights);
     expect(back.raw.roles.external!.lines[0]!.pts).toEqual(raw.roles.external!.lines[0]!.pts);

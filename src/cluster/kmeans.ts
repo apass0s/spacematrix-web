@@ -39,7 +39,12 @@ const d2 = (a: number[], b: number[]) => {
   return s;
 };
 
-function once(Z: number[][], k: number, rand: () => number, maxIter: number): { labels: number[]; C: number[][]; inertia: number } {
+function once(
+  Z: number[][],
+  k: number,
+  rand: () => number,
+  maxIter: number,
+): { labels: number[]; C: number[][]; inertia: number } {
   const n = Z.length;
   // k-means++ seeding
   const C: number[][] = [Z[Math.floor(rand() * n)]!.slice()];
@@ -111,7 +116,11 @@ function once(Z: number[][], k: number, rand: () => number, maxIter: number): { 
  * with the lowest inertia wins. Labels are renumbered by ascending centroid of column 0 of `orderBy`
  * (default: X) so colours are stable.
  */
-export function kmeans(X: number[][], k: number, opts: { seed: number; restarts?: number; norm?: Norm; maxIter?: number; orderCol?: number }): KMeansResult {
+export function kmeans(
+  X: number[][],
+  k: number,
+  opts: { seed: number; restarts?: number; norm?: Norm; maxIter?: number; orderCol?: number },
+): KMeansResult {
   const n = X.length;
   const kk = Math.max(1, Math.min(k, n));
   if (!n) return { labels: [], centroids: [], inertia: 0, k: kk };
@@ -136,7 +145,12 @@ export function kmeans(X: number[][], k: number, opts: { seed: number; restarts?
   const order = raw.map((_, c) => c).sort((a, b) => raw[a]![col]! - raw[b]![col]! || a - b);
   const rank = new Array<number>(kk);
   order.forEach((c, i) => (rank[c] = i));
-  return { labels: best!.labels.map((l) => rank[l]!), centroids: order.map((c) => raw[c]!), inertia: best!.inertia, k: kk };
+  return {
+    labels: best!.labels.map((l) => rank[l]!),
+    centroids: order.map((c) => raw[c]!),
+    inertia: best!.inertia,
+    k: kk,
+  };
 }
 
 /** Mean silhouette coefficient in normalised space (−1..1; higher = better separated). */
@@ -165,13 +179,19 @@ export function silhouette(X: number[][], labels: number[], norm: Norm = 'zscore
 }
 
 /** Silhouette and inertia for k = kMin..kMax, and the k with the best silhouette. */
-export function suggestK(X: number[][], opts: { seed: number; restarts?: number; norm?: Norm; kMin?: number; kMax?: number }) {
+export function suggestK(
+  X: number[][],
+  opts: { seed: number; restarts?: number; norm?: Norm; kMin?: number; kMax?: number },
+) {
   const rows: { k: number; silhouette: number; inertia: number }[] = [];
   const kMax = Math.min(opts.kMax ?? 8, X.length - 1);
   for (let k = opts.kMin ?? 2; k <= kMax; k++) {
     const r = kmeans(X, k, opts);
     rows.push({ k, silhouette: silhouette(X, r.labels, opts.norm), inertia: r.inertia });
   }
-  const best = rows.reduce((a, b) => (b.silhouette > a.silhouette + 1e-9 ? b : a), rows[0] ?? { k: 2, silhouette: 0, inertia: 0 });
+  const best = rows.reduce(
+    (a, b) => (b.silhouette > a.silhouette + 1e-9 ? b : a),
+    rows[0] ?? { k: 2, silhouette: 0, inertia: 0 },
+  );
   return { rows, best: best.k };
 }

@@ -72,7 +72,17 @@ export interface MapViewProps {
   label?: string;
 }
 
-export function MapView({ layers, bbox, visible, highlight, focus, onPick, tool = 'pan', onArea, label }: MapViewProps) {
+export function MapView({
+  layers,
+  bbox,
+  visible,
+  highlight,
+  focus,
+  onPick,
+  tool = 'pan',
+  onArea,
+  label,
+}: MapViewProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tRef = useRef<ZoomTransform>(zoomIdentity);
@@ -288,7 +298,9 @@ export function MapView({ layers, bbox, visible, highlight, focus, onPick, tool 
     const c = canvasRef.current;
     if (!focus || !c || !zoomRef.current) return;
     const k = Math.max(tRef.current.k, fitTransform().k * 6);
-    const tr = zoomIdentity.translate(c.clientWidth / 2 - k * focus.at[0], c.clientHeight / 2 + k * focus.at[1]).scale(k);
+    const tr = zoomIdentity
+      .translate(c.clientWidth / 2 - k * focus.at[0], c.clientHeight / 2 + k * focus.at[1])
+      .scale(k);
     select(c).transition().duration(400).call(zoomRef.current.transform, tr);
   }, [focus?.seq]);
 
@@ -303,14 +315,20 @@ export function MapView({ layers, bbox, visible, highlight, focus, onPick, tool 
       .filter((b) => visRef.current[b.layer.id] && b.layer.pickable !== false);
     // top-most layer first; within a layer, smallest feature first
     const order = new Map(layers.map((l, i) => [l, i]));
-    cand.sort((a, b) => order.get(b.layer)! - order.get(a.layer)! || (a.bbox.maxX - a.bbox.minX) * (a.bbox.maxY - a.bbox.minY) - (b.bbox.maxX - b.bbox.minX) * (b.bbox.maxY - b.bbox.minY));
+    cand.sort(
+      (a, b) =>
+        order.get(b.layer)! - order.get(a.layer)! ||
+        (a.bbox.maxX - a.bbox.minX) * (a.bbox.maxY - a.bbox.minY) -
+          (b.bbox.maxX - b.bbox.minX) * (b.bbox.maxY - b.bbox.minY),
+    );
     for (const b of cand) {
       if (b.f.kind === 'point') {
         const p = b.f.parts[0]![0]![0]!;
         if (Math.hypot(p[0] - x, p[1] - y) * tr.k <= (b.layer.style.radius ?? 5) + 3) return b;
       } else if (b.f.kind === 'poly') {
         if (b.f.parts.some((poly) => pointInPolygon(x, y, poly))) return b;
-      } else if (b.f.parts.some((poly) => poly.some((r) => distToLine(x, y, r, !!b.f.closed) <= tol))) return b;
+      } else if (b.f.parts.some((poly) => poly.some((r) => distToLine(x, y, r, !!b.f.closed) <= tol)))
+        return b;
     }
     return null;
   };
@@ -335,7 +353,10 @@ export function MapView({ layers, bbox, visible, highlight, focus, onPick, tool 
   const onClick = (e: MouseEvent) => {
     if (!onPick || toolRef.current !== 'pan') return;
     const rect = canvasRef.current!.getBoundingClientRect();
-    onPick(pick(e.clientX - rect.left, e.clientY - rect.top)?.f.key ?? null, e.shiftKey || e.ctrlKey || e.metaKey);
+    onPick(
+      pick(e.clientX - rect.left, e.clientY - rect.top)?.f.key ?? null,
+      e.shiftKey || e.ctrlKey || e.metaKey,
+    );
   };
 
   // ---- box / lasso selection
@@ -370,7 +391,12 @@ export function MapView({ layers, bbox, visible, highlight, focus, onPick, tool 
     const c = canvasRef.current;
     if (!c || !zoomRef.current) return;
     const step = 60;
-    const moves: Record<string, [number, number]> = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+    const moves: Record<string, [number, number]> = {
+      ArrowLeft: [step, 0],
+      ArrowRight: [-step, 0],
+      ArrowUp: [0, step],
+      ArrowDown: [0, -step],
+    };
     if (e.key === '+' || e.key === '=') zoomBy(1.4);
     else if (e.key === '-') zoomBy(1 / 1.4);
     else if (e.key === '0') fit();
@@ -404,14 +430,26 @@ export function MapView({ layers, bbox, visible, highlight, focus, onPick, tool 
       />
       {area && area.length > 1 && (
         <svg class="map-area" aria-hidden="true">
-          <polygon points={(tool === 'box' ? boxOf(area[0]!, area[1]!) : area).map((p) => p.join(',')).join(' ')} />
+          <polygon
+            points={(tool === 'box' ? boxOf(area[0]!, area[1]!) : area).map((p) => p.join(',')).join(' ')}
+          />
         </svg>
       )}
       <div class="map-controls">
-        <button class="btn icon" onClick={() => zoomBy(1.4)} aria-label={t('map.zoomIn')} title={t('map.zoomIn')}>
+        <button
+          class="btn icon"
+          onClick={() => zoomBy(1.4)}
+          aria-label={t('map.zoomIn')}
+          title={t('map.zoomIn')}
+        >
           +
         </button>
-        <button class="btn icon" onClick={() => zoomBy(1 / 1.4)} aria-label={t('map.zoomOut')} title={t('map.zoomOut')}>
+        <button
+          class="btn icon"
+          onClick={() => zoomBy(1 / 1.4)}
+          aria-label={t('map.zoomOut')}
+          title={t('map.zoomOut')}
+        >
           −
         </button>
         <button class="btn" onClick={() => fit()}>
@@ -420,7 +458,11 @@ export function MapView({ layers, bbox, visible, highlight, focus, onPick, tool 
       </div>
       <p class="map-hint small muted">{t('map.hint')}</p>
       {tip && (
-        <div class="tooltip" style={{ left: Math.min(tip.x + 14, Math.max(0, w - 290)), top: tip.y + 14 }} role="tooltip">
+        <div
+          class="tooltip"
+          style={{ left: Math.min(tip.x + 14, Math.max(0, w - 290)), top: tip.y + 14 }}
+          role="tooltip"
+        >
           {tip.lines.map((l, i) => (i === 0 ? <strong key={i}>{l}</strong> : <div key={i}>{l}</div>))}
         </div>
       )}

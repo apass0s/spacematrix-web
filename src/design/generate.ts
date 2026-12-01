@@ -21,7 +21,9 @@ export interface LotPlan {
 
 /** Steps 1–3 of §8 for one lot. */
 export function planLot(lotId: string, p: DesignParams): LotPlan {
-  const lo = p.gsiMinReachFsi ? Math.min(p.gsiMax, Math.max(p.gsiMin, p.fsiMax / Math.max(1, p.lMax))) : p.gsiMin;
+  const lo = p.gsiMinReachFsi
+    ? Math.min(p.gsiMax, Math.max(p.gsiMin, p.fsiMax / Math.max(1, p.lMax)))
+    : p.gsiMin;
   let g0 = p.gsiMax;
   if (p.randomize) {
     const r = mulberry32(hashString(`${p.seed}:${lotId}`))();
@@ -56,7 +58,14 @@ const largest = (mp: MPoly): MPoly => {
  * Bisection on a monotone function of the offset distance until the area matches `target`
  * within `tol` (relative). `areaAt(d)` must be monotone in d.
  */
-function bisect(f: (d: number) => { geom: MPoly; area: number }, target: number, lo: number, hi: number, decreasing: boolean, tol = 0.005) {
+function bisect(
+  f: (d: number) => { geom: MPoly; area: number },
+  target: number,
+  lo: number,
+  hi: number,
+  decreasing: boolean,
+  tol = 0.005,
+) {
   let best = f(decreasing ? lo : hi);
   for (let i = 0; i < 60; i++) {
     const mid = (lo + hi) / 2;
@@ -78,7 +87,9 @@ function bisect(f: (d: number) => { geom: MPoly; area: number }, target: number,
 export function frontSegments(lot: MPoly, outlines: Pt[][], tol = 0.05): Pt[][] {
   const out: Pt[][] = [];
   const onOutline = (q: Pt) => {
-    for (const ring of outlines) for (let i = 0; i < ring.length; i++) if (distToSegment(q[0], q[1], ring[i]!, ring[(i + 1) % ring.length]!) <= tol) return true;
+    for (const ring of outlines)
+      for (let i = 0; i < ring.length; i++)
+        if (distToSegment(q[0], q[1], ring[i]!, ring[(i + 1) % ring.length]!) <= tol) return true;
     return false;
   };
   for (const poly of lot)
@@ -107,7 +118,12 @@ export interface Footprint {
 }
 
 /** Step 4: footprint of area g × A_lot by inward offset (or courtyard ring), after the front setback. */
-export function footprint(lot: MPoly, g: number, p: Pick<DesignParams, 'typology' | 'frontSetback'>, outlines?: Pt[][]): Footprint {
+export function footprint(
+  lot: MPoly,
+  g: number,
+  p: Pick<DesignParams, 'typology' | 'frontSetback'>,
+  outlines?: Pt[][],
+): Footprint {
   const A = mpArea(lot);
   const target = g * A;
   if (!(target > 0)) return { geom: [], area: 0, ok: g === 0, front: false };
@@ -121,7 +137,8 @@ export function footprint(lot: MPoly, g: number, p: Pick<DesignParams, 'typology
     }
   }
   const baseArea = mpArea(base);
-  if (baseArea <= target * 1.005) return { geom: base, area: baseArea, ok: Math.abs(baseArea / target - 1) <= 0.005, front };
+  if (baseArea <= target * 1.005)
+    return { geom: base, area: baseArea, ok: Math.abs(baseArea / target - 1) <= 0.005, front };
   const size = Math.sqrt(baseArea) + 1;
   if (p.typology === 'courtyard') {
     // outer ring = base; courtyard = base offset inward by d (area grows with d)
@@ -177,8 +194,16 @@ export function generate(lots: DesignLot[], p: DesignParams): ProposalBuilding[]
     if (plan.L === 0 || plan.g === 0) continue;
     const fp = footprint(lot.geom, plan.g, p, outlines);
     if (!fp.geom.length) continue;
-    out.push({ id: `P-${lot.id}`, lotId: lot.id, geom: fp.geom, footprint: fp.area, levels: plan.L, plan, ok: fp.ok, front: fp.front });
+    out.push({
+      id: `P-${lot.id}`,
+      lotId: lot.id,
+      geom: fp.geom,
+      footprint: fp.area,
+      levels: plan.L,
+      plan,
+      ok: fp.ok,
+      front: fp.front,
+    });
   }
   return out;
 }
-

@@ -101,7 +101,14 @@ describe('lots and buildings', () => {
     [50, 50],
     [0, 50],
   ];
-  const lots = [[tabbed], [rect(50, 0, 100, 50)], [rect(0, 50, 50, 100)], [rect(0.1, 50, 50.1, 100)], [rect(50, 50, 100, 100)], [rect(60, 60, 70, 70)]];
+  const lots = [
+    [tabbed],
+    [rect(50, 0, 100, 50)],
+    [rect(0, 50, 50, 100)],
+    [rect(0.1, 50, 50.1, 100)],
+    [rect(50, 50, 100, 100)],
+    [rect(60, 60, 70, 70)],
+  ];
   const buildings = [
     [rect(65, 65, 75, 75)], // 25 m² in the nested lot, 75 m² in the big one
     [rect(10, 10, 20, 20)],
@@ -141,7 +148,9 @@ describe('lots and buildings', () => {
   });
 
   it('building overlap rule "merge" unites them', () => {
-    const r2 = clean(rawOf({ external: SQUARE, internal: CROSS, lots, buildings }), { buildingOverlapRule: 'merge' });
+    const r2 = clean(rawOf({ external: SQUARE, internal: CROSS, lots, buildings }), {
+      buildingOverlapRule: 'merge',
+    });
     expect(r2.buildings.map((b) => Math.round(b.footprint)).sort((a, b) => a - b)).toEqual([100, 200]);
   });
 
@@ -161,7 +170,9 @@ describe('lots and buildings', () => {
     const again = clean(rawFromResult(r));
     expect(again.fixes.filter((f) => f.severity !== 'info')).toEqual([]);
     expect(again.islands.map((i) => Math.round(i.area))).toEqual(r.islands.map((i) => Math.round(i.area)));
-    expect(again.lots.map((l) => [l.id, Math.round(l.area)])).toEqual(r.lots.map((l) => [l.id, Math.round(l.area)]));
+    expect(again.lots.map((l) => [l.id, Math.round(l.area)])).toEqual(
+      r.lots.map((l) => [l.id, Math.round(l.area)]),
+    );
     expect(again.buildings.map((b) => [b.id, b.lotId])).toEqual(r.buildings.map((b) => [b.id, b.lotId]));
   });
 });

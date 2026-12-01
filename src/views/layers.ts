@@ -80,7 +80,12 @@ export function tipFor(r: CleanResult, ind: Indicators | null | undefined, key: 
   return [];
 }
 
-export function resultLayers(r: CleanResult, hiddenFixTypes: string[], ind?: Indicators | null, style?: MapStyle): MapLayer[] {
+export function resultLayers(
+  r: CleanResult,
+  hiddenFixTypes: string[],
+  ind?: Indicators | null,
+  style?: MapStyle,
+): MapLayer[] {
   const colorIslands = !!style && !!ind && style.agg === 'island';
   const colorLots = !!style && !!ind && style.agg === 'lot';
   const islands: MapFeature[] = r.islands.map((s) => ({
@@ -99,10 +104,18 @@ export function resultLayers(r: CleanResult, hiddenFixTypes: string[], ind?: Ind
   }));
   const buildings: MapFeature[] = r.buildings.map((b) => {
     const lv = ind?.buildings.get(b.id);
-    const g = lv && style ? greyFor(style.greyBy === 'levels' ? lv.levels : lv.height, style.greyMax) : undefined;
+    const g =
+      lv && style ? greyFor(style.greyBy === 'levels' ? lv.levels : lv.height, style.greyMax) : undefined;
     // proposal buildings (design tool) get a green outline
     const proposal = b.flags.includes('proposal');
-    return { key: b.id, kind: 'poly', parts: b.geom, fill: g, stroke: proposal ? '#0b7a3e' : undefined, tip: () => buildingTip(r, ind, b.id) };
+    return {
+      key: b.id,
+      kind: 'poly',
+      parts: b.geom,
+      fill: g,
+      stroke: proposal ? '#0b7a3e' : undefined,
+      tip: () => buildingTip(r, ind, b.id),
+    };
   });
   const network: MapFeature[] = r.network.map((e, i) => ({
     key: `N${i}`,
@@ -125,20 +138,26 @@ export function resultLayers(r: CleanResult, hiddenFixTypes: string[], ind?: Ind
   if (!style) {
     // report screen: neutral geometry
     return [
-      { id: 'islands', features: islands, style: { fill: '#f3f1ea', stroke: '#8c8571', width: 1.2 } },
-      { id: 'lots', features: lots, style: { fill: '#e6dfcc', stroke: '#a69d84', width: 0.6 } },
+      { id: 'islands', features: islands, style: { fill: '#f3f1ea', stroke: '#8c8571', width: 0 } },
+      { id: 'lots', features: lots, style: { fill: '#e6dfcc', stroke: '#7d7563', width: 0.8 } },
       { id: 'buildings', features: buildings, style: { fill: '#4b5060', stroke: '#2b2f38', width: 0.4 } },
       { id: 'network', features: network, style: { stroke: NET_COLOR.internal, width: 2 } },
       { id: 'problems', features: problems, style: { stroke: '#ffffff', width: 1.5, radius: 5 } },
     ];
   }
-  // Analysis map: the selected aggregation is filled with the indicator colour, the other one is
-  // drawn as outlines on top (PROMPT §7.1).
-  const outline = (fs: MapFeature[]) => fs.map((f) => ({ ...f, key: `${f.key}#o`, fill: undefined }));
+  // Analysis map: the selected aggregation is filled with the indicator colour. Islands are fill-only
+  // (their edges are the network lines, which stay visible); lots always keep a visible outline.
   return [
-    { id: 'islands', features: islands, style: { fill: colorIslands ? undefined : '#f3f1ea', stroke: '#8c8571', width: colorIslands ? 0.8 : 0 } },
-    { id: 'lots', features: lots, style: { fill: colorLots ? undefined : 'rgba(0,0,0,0)', stroke: colorLots ? 'rgba(255,255,255,0.7)' : '#5d5848', width: colorLots ? 0.6 : 0.9 } },
-    { id: 'islands', features: outline(islands), style: { stroke: '#2e2b24', width: colorIslands ? 0 : 1.8 }, pickable: false },
+    {
+      id: 'islands',
+      features: islands,
+      style: { fill: colorIslands ? undefined : '#f3f1ea', stroke: '#8c8571', width: 0 },
+    },
+    {
+      id: 'lots',
+      features: lots,
+      style: { fill: colorLots ? undefined : 'rgba(0,0,0,0)', stroke: '#4a463b', width: 0.8 },
+    },
     { id: 'buildings', features: buildings, style: { fill: '#4b5060', stroke: '#ffffff', width: 0.7 } },
     { id: 'network', features: network, style: { stroke: NET_COLOR.internal, width: 2 } },
     { id: 'problems', features: problems, style: { stroke: '#ffffff', width: 1.5, radius: 5 } },

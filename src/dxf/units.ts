@@ -20,7 +20,15 @@ const INSUNITS_SCALE: Record<number, number> = {
   7: 1000,
   10: 0.9144,
 };
-const INSUNITS_NAME: Record<number, string> = { 1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 10: 'yd' };
+const INSUNITS_NAME: Record<number, string> = {
+  1: 'in',
+  2: 'ft',
+  4: 'mm',
+  5: 'cm',
+  6: 'm',
+  7: 'km',
+  10: 'yd',
+};
 
 export interface UnitResolution {
   scale: number;
@@ -44,7 +52,9 @@ export function resolveUnits(insunits: number | null, bbox: BBox | null, choice:
   if (choice !== 'auto') return { scale: UNIT_SCALE[choice], unit: choice, declared, warnings: [] };
   const warnings: Msg[] = [];
   const headerScale = insunits !== null ? INSUNITS_SCALE[insunits] : undefined;
-  const mag = bbox ? Math.max(Math.abs(bbox.minX), Math.abs(bbox.maxX), Math.abs(bbox.minY), Math.abs(bbox.maxY)) : 0;
+  const mag = bbox
+    ? Math.max(Math.abs(bbox.minX), Math.abs(bbox.maxX), Math.abs(bbox.minY), Math.abs(bbox.maxY))
+    : 0;
   const extent = bbox ? Math.max(bbox.maxX - bbox.minX, bbox.maxY - bbox.minY) : 0;
   const looksProjectedMetres = mag > 1e5 && mag < 2e7 && extent > 10 && extent < 1e5;
   if (headerScale === undefined) {
@@ -56,6 +66,7 @@ export function resolveUnits(insunits: number | null, bbox: BBox | null, choice:
     return { scale: 1, unit: 'm', declared, warnings };
   }
   const extM = extent * headerScale;
-  if (bbox && (extM < 1 || extM > 1e5)) warnings.push({ code: 'warn.unitsImplausible', params: { declared, extent: Math.round(extM) } });
+  if (bbox && (extM < 1 || extM > 1e5))
+    warnings.push({ code: 'warn.unitsImplausible', params: { declared, extent: Math.round(extM) } });
   return { scale: headerScale, unit: declared, declared, warnings };
 }

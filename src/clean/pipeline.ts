@@ -8,14 +8,23 @@ import { placeBuildings, placeLots } from './containment';
 import { buildIslands, byCentroid, padId } from './islands';
 import { cleanNetwork } from './network';
 import { DEFAULT_PARAMS, type CleanParams } from './params';
-import { normalizePolygons, removeDuplicatesAndNested, resolveBuildingOverlaps, resolveLotOverlaps } from './polygons';
+import {
+  normalizePolygons,
+  removeDuplicatesAndNested,
+  resolveBuildingOverlaps,
+  resolveLotOverlaps,
+} from './polygons';
 import { Report } from './report';
 
 export interface BuildingDefaults {
   levels: number;
 }
 
-export function clean(raw: RawDataset, params: Partial<CleanParams> = {}, defaults: BuildingDefaults = { levels: 1 }): CleanResult {
+export function clean(
+  raw: RawDataset,
+  params: Partial<CleanParams> = {},
+  defaults: BuildingDefaults = { levels: 1 },
+): CleanResult {
   const p: CleanParams = { ...DEFAULT_PARAMS, ...params };
   const rep = new Report();
 
@@ -33,7 +42,14 @@ export function clean(raw: RawDataset, params: Partial<CleanParams> = {}, defaul
   // 7: islands
   const faces = buildIslands(net.edges, net.fabricRing, p, rep);
   const islandGeoms = faces.map((f) => f.geom);
-  const islands: Island[] = faces.map((f, i) => ({ id: padId('I', i, faces.length, 2), geom: f.geom, area: f.area, lotIds: [], buildingIds: [], flags: [] }));
+  const islands: Island[] = faces.map((f, i) => ({
+    id: padId('I', i, faces.length, 2),
+    geom: f.geom,
+    area: f.area,
+    lotIds: [],
+    buildingIds: [],
+    flags: [],
+  }));
 
   // 8: containment
   const placedLots = placeLots(lotF, islandGeoms, net.fabric, p, rep);
@@ -92,7 +108,12 @@ export function clean(raw: RawDataset, params: Partial<CleanParams> = {}, defaul
   return {
     origin: raw.origin,
     params: p,
-    fabric: { geom: fabricGeom, area: mpArea(fabricGeom), lInternal: net.lInternal, lExternal: net.lExternal },
+    fabric: {
+      geom: fabricGeom,
+      area: mpArea(fabricGeom),
+      lInternal: net.lInternal,
+      lExternal: net.lExternal,
+    },
     islands,
     lots,
     buildings,

@@ -2,7 +2,14 @@
 import { createStore, del, entries, get, set } from 'idb-keyval';
 import { makeProject, parseProject, ProjectError, type Project } from '../io/project';
 import { pipeline } from '../worker/client';
-import { heightSettings, resetHeights, heights, selectedBuildings, focused, setHeightSettings } from './analysis';
+import {
+  heightSettings,
+  resetHeights,
+  heights,
+  selectedBuildings,
+  focused,
+  setHeightSettings,
+} from './analysis';
 import { busy, dataset, errorMsg, excludedLayers, params, runClean, step } from './app';
 import { activeProposals, proposals } from './design';
 

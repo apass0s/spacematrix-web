@@ -16,7 +16,11 @@ export interface Proposal {
 }
 
 /** Merge the active proposals into the cleaned result; heights of proposal buildings as overrides. */
-export function applyProposals(r: CleanResult, active: Proposal[], s: HeightSettings): { result: CleanResult; overrides: Map<string, BuildingLevels> } {
+export function applyProposals(
+  r: CleanResult,
+  active: Proposal[],
+  s: HeightSettings,
+): { result: CleanResult; overrides: Map<string, BuildingLevels> } {
   const overrides = new Map<string, BuildingLevels>();
   if (!active.length) return { result: r, overrides };
   const replaced = new Set(active.map((p) => p.islandId));
@@ -33,10 +37,20 @@ export function applyProposals(r: CleanResult, active: Proposal[], s: HeightSett
         levels: pb.levels,
         lotId: pb.lotId,
         islandId: lotIsland.get(pb.lotId) ?? p.islandId,
-        flags: ['proposal', ...(pb.plan.limitedByLmax ? ['limitedByLmax'] : []), ...(pb.ok ? [] : ['footprintApprox'])],
+        flags: [
+          'proposal',
+          ...(pb.plan.limitedByLmax ? ['limitedByLmax'] : []),
+          ...(pb.ok ? [] : ['footprintApprox']),
+        ],
         src: -1,
       });
-      overrides.set(pb.id, { levels: pb.levels, height: pb.levels * s.floorToFloor, set: true, belowFloor: false, gfa: 0 });
+      overrides.set(pb.id, {
+        levels: pb.levels,
+        height: pb.levels * s.floorToFloor,
+        set: true,
+        belowFloor: false,
+        gfa: 0,
+      });
     }
   }
   const buildings = [...kept, ...added];

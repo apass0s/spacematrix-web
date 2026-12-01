@@ -10,7 +10,9 @@ function blobs(seed: number): number[][] {
     [0.4, 1.2],
     [0.7, 3.0],
   ];
-  return centres.flatMap(([x, y]) => Array.from({ length: 20 }, () => [x! + (r() - 0.5) * 0.06, y! + (r() - 0.5) * 0.2]));
+  return centres.flatMap(([x, y]) =>
+    Array.from({ length: 20 }, () => [x! + (r() - 0.5) * 0.06, y! + (r() - 0.5) * 0.2]),
+  );
 }
 
 describe('k-means', () => {
@@ -38,7 +40,8 @@ describe('k-means', () => {
     const s = suggestK(X, { seed: 1, kMin: 2, kMax: 6 });
     expect(s.best).toBe(3);
     // inertia decreases with k (elbow curve)
-    for (let i = 1; i < s.rows.length; i++) expect(s.rows[i]!.inertia).toBeLessThanOrEqual(s.rows[i - 1]!.inertia + 1e-9);
+    for (let i = 1; i < s.rows.length; i++)
+      expect(s.rows[i]!.inertia).toBeLessThanOrEqual(s.rows[i - 1]!.inertia + 1e-9);
   });
 
   it('handles k ≥ n, identical points and min-max normalisation', () => {

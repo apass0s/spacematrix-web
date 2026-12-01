@@ -4,6 +4,7 @@ import { focused, resetHeights, selectedBuildings } from '../store/analysis';
 import { resetAnalysis, result, scenario, step, type Scenario } from '../store/app';
 import { ProjectDialog, SettingsDialog } from './Dialogs';
 import { resetDesign } from '../store/design';
+import { AboutDialog } from './Info';
 
 function newAnalysis() {
   resetAnalysis();
@@ -15,8 +16,7 @@ function newAnalysis() {
 }
 
 export function Header() {
-  const soon = t('header.comingSoon');
-  const [dialog, setDialog] = useState<'project' | 'settings' | null>(null);
+  const [dialog, setDialog] = useState<'project' | 'settings' | 'about' | null>(null);
   return (
     <header class="app-header">
       <div class="brand">
@@ -60,12 +60,17 @@ export function Header() {
         <button class="btn ghost" onClick={() => setDialog('settings')}>
           {t('header.settings')}
         </button>
-        <button class="btn ghost" disabled title={soon}>
+        <button class="btn ghost" onClick={() => setDialog('about')}>
           {t('header.about')}
         </button>
         <div class="lang-switch" role="group" aria-label={t('header.language')}>
           {LANGS.map((l: Lang) => (
-            <button key={l} class={`btn small ${lang.value === l ? 'active' : 'ghost'}`} aria-pressed={lang.value === l} onClick={() => setLang(l)}>
+            <button
+              key={l}
+              class={`btn small ${lang.value === l ? 'active' : 'ghost'}`}
+              aria-pressed={lang.value === l}
+              onClick={() => setLang(l)}
+            >
               {l === 'pt-BR' ? 'PT-BR' : 'EN'}
             </button>
           ))}
@@ -73,6 +78,7 @@ export function Header() {
       </nav>
       {dialog === 'project' && <ProjectDialog onClose={() => setDialog(null)} />}
       {dialog === 'settings' && <SettingsDialog onClose={() => setDialog(null)} />}
+      {dialog === 'about' && <AboutDialog onClose={() => setDialog(null)} />}
     </header>
   );
 }

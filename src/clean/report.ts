@@ -129,7 +129,21 @@ const csvCell = (v: unknown) => {
 
 /** CSV export (coordinates in world units: local + origin). */
 export function fixesToCsv(fixes: Fix[], origin: Pt): string {
-  const head = ['id', 'type', 'severity', 'target', 'target_id', 'source_index', 'before', 'after', 'delta', 'unit', 'x', 'y', 'detail'];
+  const head = [
+    'id',
+    'type',
+    'severity',
+    'target',
+    'target_id',
+    'source_index',
+    'before',
+    'after',
+    'delta',
+    'unit',
+    'x',
+    'y',
+    'detail',
+  ];
   const rows = fixes.map((f) =>
     [
       f.id,

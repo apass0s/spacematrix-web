@@ -26,7 +26,11 @@ function withoutLayers(raw: RawDataset, excl: Partial<Record<Role, string[]>>): 
   for (const [role, layers] of Object.entries(excl) as [Role, string[]][]) {
     const r = roles[role];
     if (!r || !layers.length) continue;
-    roles[role] = { ...r, polygons: r.polygons.filter((f) => !layers.includes(f.layer)), lines: r.lines.filter((f) => !layers.includes(f.layer)) };
+    roles[role] = {
+      ...r,
+      polygons: r.polygons.filter((f) => !layers.includes(f.layer)),
+      lines: r.lines.filter((f) => !layers.includes(f.layer)),
+    };
   }
   return { ...raw, roles };
 }

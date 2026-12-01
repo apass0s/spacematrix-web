@@ -5,6 +5,7 @@ import type { Indicators } from '../indicators/compute';
 import type { CleanResult } from '../model/types';
 import { focused, setSelection } from '../store/analysis';
 import { downloadText } from './download';
+import { InfoButton } from './Info';
 
 type Tab = 'lots' | 'islands' | 'fabric';
 type Val = string | number | null;
@@ -33,10 +34,18 @@ const COLS_COMMON: Col[] = [
 function rowsFor(tab: Tab, r: CleanResult, ind: Indicators): { cols: Col[]; rows: Row[] } {
   if (tab === 'lots') {
     return {
-      cols: [{ key: 'id', label: 'ID' }, { key: 'island', label: t('entity.island') }, ...COLS_COMMON, { key: 'flags', label: t('table.flags') }],
+      cols: [
+        { key: 'id', label: 'ID' },
+        { key: 'island', label: t('entity.island') },
+        ...COLS_COMMON,
+        { key: 'flags', label: t('table.flags') },
+      ],
       rows: r.lots.map((l) => {
         const i = ind.lots.get(l.id)!;
-        return { id: l.id, cells: { id: l.id, island: l.islandId, ...i, flags: l.flags.map((f) => t(`flag.${f}`)).join('; ') } };
+        return {
+          id: l.id,
+          cells: { id: l.id, island: l.islandId, ...i, flags: l.flags.map((f) => t(`flag.${f}`)).join('; ') },
+        };
       }),
     };
   }
@@ -69,7 +78,18 @@ function rowsFor(tab: Tab, r: CleanResult, ind: Indicators): { cols: Col[]; rows
       { key: 'nIslands', label: t('entity.islands'), digits: 0 },
       { key: 'nLots', label: t('entity.lots'), digits: 0 },
     ],
-    rows: [{ id: 'fabric', cells: { id: t('entity.fabric'), ...f, Nha: f.N === null ? null : f.N * 10000, nIslands: r.islands.length, nLots: r.lots.length } }],
+    rows: [
+      {
+        id: 'fabric',
+        cells: {
+          id: t('entity.fabric'),
+          ...f,
+          Nha: f.N === null ? null : f.N * 10000,
+          nIslands: r.islands.length,
+          nLots: r.lots.length,
+        },
+      },
+    ],
   };
 }
 
@@ -79,7 +99,10 @@ function toCsv(cols: Col[], rows: Row[]): string {
     const s = typeof v === 'number' ? String(Math.round(v * 1e6) / 1e6) : v;
     return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  return [cols.map((c) => esc(c.key)).join(','), ...rows.map((r) => cols.map((c) => esc(r.cells[c.key] ?? null)).join(','))].join('\n');
+  return [
+    cols.map((c) => esc(c.key)).join(','),
+    ...rows.map((r) => cols.map((c) => esc(r.cells[c.key] ?? null)).join(',')),
+  ].join('\n');
 }
 
 export function DataTable({ r, ind }: { r: CleanResult; ind: Indicators }) {
@@ -96,14 +119,20 @@ export function DataTable({ r, ind }: { r: CleanResult; ind: Indicators }) {
       if (x === y) return 0;
       if (x === null || x === undefined) return 1; // empty values last
       if (y === null || y === undefined) return -1;
-      return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))) * sort.dir;
+      return (
+        (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))) *
+        sort.dir
+      );
     });
   }, [rows, sort]);
 
   const pick = (row: Row) => {
     if (tab === 'fabric') return;
     focused.value = row.id;
-    const ids = tab === 'lots' ? r.lots.find((l) => l.id === row.id)!.buildingIds : r.islands.find((s) => s.id === row.id)!.buildingIds;
+    const ids =
+      tab === 'lots'
+        ? r.lots.find((l) => l.id === row.id)!.buildingIds
+        : r.islands.find((s) => s.id === row.id)!.buildingIds;
     setSelection(ids);
   };
 
@@ -112,11 +141,20 @@ export function DataTable({ r, ind }: { r: CleanResult; ind: Indicators }) {
       <div class="table-bar">
         <div role="tablist" class="tabs">
           {(['lots', 'islands', 'fabric'] as Tab[]).map((k) => (
-            <button key={k} role="tab" aria-selected={tab === k} class={`btn small ${tab === k ? 'active' : 'ghost'}`} onClick={() => setTab(k)}>
+            <button
+              key={k}
+              role="tab"
+              aria-selected={tab === k}
+              class={`btn small ${tab === k ? 'active' : 'ghost'}`}
+              onClick={() => setTab(k)}
+            >
               {t(`table.${k}`)} {k !== 'fabric' && `(${k === 'lots' ? r.lots.length : r.islands.length})`}
             </button>
           ))}
         </div>
+        <span class="table-info small">
+          <InfoButton topic="aggregation" /> {tab === 'islands' && <InfoButton topic="t" />}
+        </span>
         <button class="btn small" onClick={() => downloadText(`${tab}.csv`, toCsv(cols, sorted), 'text/csv')}>
           {t('table.exportCsv')}
         </button>
@@ -126,8 +164,19 @@ export function DataTable({ r, ind }: { r: CleanResult; ind: Indicators }) {
           <thead>
             <tr>
               {cols.map((c) => (
-                <th key={c.key} scope="col" title={c.title} aria-sort={sort.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined} class={c.digits !== undefined ? 'num' : ''}>
-                  <button class="sort" onClick={() => setSort({ key: c.key, dir: sort.key === c.key ? (-sort.dir as 1 | -1) : 1 })}>
+                <th
+                  key={c.key}
+                  scope="col"
+                  title={c.title}
+                  aria-sort={sort.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
+                  class={c.digits !== undefined ? 'num' : ''}
+                >
+                  <button
+                    class="sort"
+                    onClick={() =>
+                      setSort({ key: c.key, dir: sort.key === c.key ? (-sort.dir as 1 | -1) : 1 })
+                    }
+                  >
                     {c.label}
                     {sort.key === c.key ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}
                   </button>
@@ -148,7 +197,11 @@ export function DataTable({ r, ind }: { r: CleanResult; ind: Indicators }) {
                   const val = row.cells[c.key];
                   return (
                     <td key={c.key} class={c.digits !== undefined ? 'num' : ''}>
-                      {val === null || val === undefined ? '—' : typeof val === 'number' ? fmt(val, c.digits ?? 2) : val}
+                      {val === null || val === undefined
+                        ? '—'
+                        : typeof val === 'number'
+                          ? fmt(val, c.digits ?? 2)
+                          : val}
                     </td>
                   );
                 })}

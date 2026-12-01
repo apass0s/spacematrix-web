@@ -6,7 +6,10 @@ import { excludedLayers, runClean } from '../store/app';
 
 function toggleLayer(role: Role, layer: string) {
   const cur = excludedLayers.value[role] ?? [];
-  excludedLayers.value = { ...excludedLayers.value, [role]: cur.includes(layer) ? cur.filter((l) => l !== layer) : [...cur, layer] };
+  excludedLayers.value = {
+    ...excludedLayers.value,
+    [role]: cur.includes(layer) ? cur.filter((l) => l !== layer) : [...cur, layer],
+  };
   void runClean();
 }
 
@@ -15,7 +18,8 @@ export function InputFiles({ ds }: { ds: RawDataset }) {
   return (
     <details class="card">
       <summary>
-        <strong>{t('input.title')}</strong> {nWarn > 0 && <span class="badge warn">{t('input.warnings', { count: nWarn })}</span>}
+        <strong>{t('input.title')}</strong>{' '}
+        {nWarn > 0 && <span class="badge warn">{t('input.warnings', { count: nWarn })}</span>}
       </summary>
       {ROLES.map((role) => {
         const r = ds.roles[role];
@@ -58,7 +62,11 @@ export function InputFiles({ ds }: { ds: RawDataset }) {
                 <legend>{t('raw.layerFilter')}</legend>
                 {layers.map(([name, n]) => (
                   <label class="inline" key={name}>
-                    <input type="checkbox" checked={!excl.includes(name)} onChange={() => toggleLayer(role, name)} />
+                    <input
+                      type="checkbox"
+                      checked={!excl.includes(name)}
+                      onChange={() => toggleLayer(role, name)}
+                    />
                     {name} ({n})
                   </label>
                 ))}

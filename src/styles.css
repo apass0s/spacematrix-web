@@ -14,7 +14,12 @@
   --info-bg: #e6f0fb;
   --radius: 6px;
   --header-h: 56px;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
   font-size: 15px;
   color: var(--text);
   background: var(--bg);
@@ -1042,4 +1047,75 @@ details.collapsible > .card {
 }
 .workspace.main {
   grid-template-columns: 340px 1fr;
+}
+
+/* ---- Phase 7: info dialogs ---- */
+.info-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  padding: 0;
+  margin: 0 0.1rem;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--accent);
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.info-btn:hover {
+  border-color: var(--accent);
+  background: var(--info-bg);
+}
+.info-body p {
+  margin: 0 0 0.6rem;
+  line-height: 1.5;
+}
+.info-body h3 {
+  margin: 0.9rem 0 0.4rem;
+}
+.info-body .pages {
+  color: var(--muted);
+}
+.reference {
+  border-top: 1px solid var(--border);
+  margin-top: 0.8rem;
+  padding-top: 0.6rem;
+}
+.reference p {
+  margin: 0 0 0.4rem;
+}
+ul.about-topics {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  columns: 2;
+}
+ul.about-topics li {
+  margin-bottom: 0.25rem;
+}
+.table-info {
+  margin-left: auto;
+  margin-right: 0.5rem;
+}
+
+/* legend: "no data" on the indicator line */
+.legend-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.legend-head .nodata {
+  white-space: nowrap;
+}
+.legend-net .sev {
+  margin-left: 0.4rem;
+}
+.credit {
+  margin-top: 2rem;
+  text-align: center;
 }

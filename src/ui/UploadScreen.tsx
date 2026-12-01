@@ -78,7 +78,12 @@ export function UploadScreen() {
     const inputs: FileInput[] = [];
     for (const role of ROLES) {
       const s = slots[role]!;
-      inputs.push({ role, name: s.file.name, bytes: new Uint8Array(await s.file.arrayBuffer()), units: s.units });
+      inputs.push({
+        role,
+        name: s.file.name,
+        bytes: new Uint8Array(await s.file.arrayBuffer()),
+        units: s.units,
+      });
     }
     await runParse(inputs);
   };
@@ -88,10 +93,18 @@ export function UploadScreen() {
     for (const role of ROLES) {
       const res = await fetch(`${import.meta.env.BASE_URL}dados/${DEV_FILES[role]}`);
       if (!res.ok) {
-        errorMsg.value = { code: 'error.readFailed', params: { detail: `dados/${DEV_FILES[role]} (${res.status})` } };
+        errorMsg.value = {
+          code: 'error.readFailed',
+          params: { detail: `dados/${DEV_FILES[role]} (${res.status})` },
+        };
         return;
       }
-      inputs.push({ role, name: DEV_FILES[role], bytes: new Uint8Array(await res.arrayBuffer()), units: 'auto' });
+      inputs.push({
+        role,
+        name: DEV_FILES[role],
+        bytes: new Uint8Array(await res.arrayBuffer()),
+        units: 'auto',
+      });
     }
     await runParse(inputs);
   };
@@ -125,7 +138,9 @@ export function UploadScreen() {
                       <span class="fname" title={s.file.name}>
                         {s.file.name}
                       </span>
-                      <span class={s.valid ? 'badge ok' : 'badge bad'}>{s.valid ? t('upload.ok') : t('upload.notDxf')}</span>
+                      <span class={s.valid ? 'badge ok' : 'badge bad'}>
+                        {s.valid ? t('upload.ok') : t('upload.notDxf')}
+                      </span>
                     </>
                   ) : (
                     <span class="muted">{t('upload.empty')}</span>
@@ -217,6 +232,7 @@ export function UploadScreen() {
           </button>
         )}
       </div>
+      <p class="credit small muted">{t('about.author')}</p>
     </main>
   );
 }

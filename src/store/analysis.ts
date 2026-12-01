@@ -3,7 +3,13 @@
 // the cleaning itself is never re-run for that (PROMPT §5).
 import { computed, signal } from '@preact/signals';
 import { HeightHistory } from '../edit/history';
-import { computeIndicators, DEFAULT_HEIGHT_SETTINGS, type HeightEntry, type Heights, type HeightSettings } from '../indicators/compute';
+import {
+  computeIndicators,
+  DEFAULT_HEIGHT_SETTINGS,
+  type HeightEntry,
+  type Heights,
+  type HeightSettings,
+} from '../indicators/compute';
 import { applyProposals } from '../design/scenario';
 import { result, scenario } from './app';
 import { activeProposals, proposals } from './design';
@@ -18,7 +24,9 @@ function loadSettings(): HeightSettings {
   return { ...DEFAULT_HEIGHT_SETTINGS };
 }
 
-export const heightSettings = signal<HeightSettings>(typeof window === 'undefined' ? DEFAULT_HEIGHT_SETTINGS : loadSettings());
+export const heightSettings = signal<HeightSettings>(
+  typeof window === 'undefined' ? DEFAULT_HEIGHT_SETTINGS : loadSettings(),
+);
 export function setHeightSettings(s: HeightSettings) {
   heightSettings.value = s;
   try {
@@ -68,7 +76,9 @@ export function setSelection(ids: string[], mode: 'replace' | 'add' | 'toggle' =
 }
 
 /** Existing scenario indicators (also the "ghost" reference in the proposal scenario). */
-export const baseIndicators = computed(() => (result.value ? computeIndicators(result.value, heights.value, heightSettings.value) : null));
+export const baseIndicators = computed(() =>
+  result.value ? computeIndicators(result.value, heights.value, heightSettings.value) : null,
+);
 
 /** Active proposals, if the proposal scenario is on. */
 export const activeList = computed(() => {
@@ -78,7 +88,9 @@ export const activeList = computed(() => {
 });
 
 /** Result shown: existing, or with the active proposals replacing their islands' buildings. */
-const merged = computed(() => (result.value ? applyProposals(result.value, activeList.value, heightSettings.value) : null));
+const merged = computed(() =>
+  result.value ? applyProposals(result.value, activeList.value, heightSettings.value) : null,
+);
 export const viewResult = computed(() => merged.value?.result ?? null);
 
 export const indicators = computed(() => {

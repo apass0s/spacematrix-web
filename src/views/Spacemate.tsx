@@ -53,13 +53,24 @@ export function niceMax(v: number): number {
   return 10 * p;
 }
 
-export function Spacemate({ points, yMax, isolines, active, onPick, svgRef, ghosts = [], arrows = [] }: SpacemateProps) {
+export function Spacemate({
+  points,
+  yMax,
+  isolines,
+  active,
+  onPick,
+  svgRef,
+  ghosts = [],
+  arrows = [],
+}: SpacemateProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 480, h: 400 });
   const [hover, setHover] = useState<{ p: SmPoint; x: number; y: number } | null>(null);
   useEffect(() => {
     const el = wrap.current!;
-    const ro = new ResizeObserver(() => setSize({ w: Math.max(240, el.clientWidth), h: Math.max(220, el.clientHeight) }));
+    const ro = new ResizeObserver(() =>
+      setSize({ w: Math.max(240, el.clientWidth), h: Math.max(220, el.clientHeight) }),
+    );
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -69,10 +80,20 @@ export function Spacemate({ points, yMax, isolines, active, onPick, svgRef, ghos
   const X = (g: number) => M.l + g * pw;
   const Y = (f: number) => M.t + ph - (f / yMax) * ph;
   const yTicks = Array.from({ length: 6 }, (_, i) => (yMax * i) / 5);
-  const isActive = (p: SmPoint) => !active || p.kind === 'fabric' || p.id === active.lot || p.id === active.island;
-  const chain = active ? points.filter((p) => p.id === active.lot).concat(points.filter((p) => p.id === active.island), points.filter((p) => p.kind === 'fabric')) : [];
+  const isActive = (p: SmPoint) =>
+    !active || p.kind === 'fabric' || p.id === active.lot || p.id === active.island;
+  const chain = active
+    ? points
+        .filter((p) => p.id === active.lot)
+        .concat(
+          points.filter((p) => p.id === active.island),
+          points.filter((p) => p.kind === 'fabric'),
+        )
+    : [];
   const order = { lot: 0, island: 1, fabric: 2 } as const;
-  const sorted = [...points].sort((a, b) => order[a.kind] - order[b.kind] || Number(isActive(a)) - Number(isActive(b)));
+  const sorted = [...points].sort(
+    (a, b) => order[a.kind] - order[b.kind] || Number(isActive(a)) - Number(isActive(b)),
+  );
 
   const mark = (p: SmPoint, emph: boolean) => {
     const x = X(Math.min(1, Math.max(0, p.GSI)));
@@ -97,7 +118,15 @@ export function Spacemate({ points, yMax, isolines, active, onPick, svgRef, ghos
       return <rect key={p.id} x={x - s / 2} y={y - s / 2} width={s} height={s} {...common} />;
     }
     const s = emph ? 15 : 13;
-    return <path key={p.id} d={`M${x},${y - s * 0.62} L${x + s / 2},${y + s * 0.38} L${x - s / 2},${y + s * 0.38} Z`} {...common} stroke="#ffffff" stroke-width={1.5} />;
+    return (
+      <path
+        key={p.id}
+        d={`M${x},${y - s * 0.62} L${x + s / 2},${y + s * 0.38} L${x - s / 2},${y + s * 0.38} Z`}
+        {...common}
+        stroke="#ffffff"
+        stroke-width={1.5}
+      />
+    );
   };
 
   const tip = hover?.p;
@@ -118,7 +147,15 @@ export function Spacemate({ points, yMax, isolines, active, onPick, svgRef, ghos
       >
         <rect x={0} y={0} width={w} height={h} fill="#ffffff" />
         <defs>
-          <marker id="sm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <marker
+            id="sm-arrow"
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="7"
+            markerHeight="7"
+            orient="auto-start-reverse"
+          >
             <path d="M0,0 L10,5 L0,10 z" fill="#0b7a3e" />
           </marker>
           <clipPath id="sm-plot">
@@ -146,7 +183,14 @@ export function Spacemate({ points, yMax, isolines, active, onPick, svgRef, ghos
         <text x={M.l + pw / 2} y={h - 6} text-anchor="middle" fill="#222" font-weight="600">
           GSI
         </text>
-        <text x={12} y={M.t + ph / 2} text-anchor="middle" fill="#222" font-weight="600" transform={`rotate(-90 12 ${M.t + ph / 2})`}>
+        <text
+          x={12}
+          y={M.t + ph / 2}
+          text-anchor="middle"
+          fill="#222"
+          font-weight="600"
+          transform={`rotate(-90 12 ${M.t + ph / 2})`}
+        >
           FSI
         </text>
         {/* isolines */}
@@ -154,12 +198,31 @@ export function Spacemate({ points, yMax, isolines, active, onPick, svgRef, ghos
           <g clip-path="url(#sm-plot)" class="isolines">
             {L_VALUES.map((L) => {
               const [g, f] = lRayEnd(L, yMax);
-              return <line key={`L${L}`} x1={X(0)} y1={Y(0)} x2={X(g)} y2={Y(f)} stroke="#9aa6b2" stroke-width={0.8} stroke-dasharray="4 3" />;
+              return (
+                <line
+                  key={`L${L}`}
+                  x1={X(0)}
+                  y1={Y(0)}
+                  x2={X(g)}
+                  y2={Y(f)}
+                  stroke="#9aa6b2"
+                  stroke-width={0.8}
+                  stroke-dasharray="4 3"
+                />
+              );
             })}
             {OSR_VALUES.map((O) => {
               const c = osrCurve(O, yMax);
               if (!c.length) return null;
-              return <polyline key={`O${O}`} points={c.map(([g, f]) => `${X(g)},${Y(f)}`).join(' ')} fill="none" stroke="#c7a27a" stroke-width={0.8} />;
+              return (
+                <polyline
+                  key={`O${O}`}
+                  points={c.map(([g, f]) => `${X(g)},${Y(f)}`).join(' ')}
+                  fill="none"
+                  stroke="#c7a27a"
+                  stroke-width={0.8}
+                />
+              );
             })}
           </g>
         )}
@@ -168,7 +231,12 @@ export function Spacemate({ points, yMax, isolines, active, onPick, svgRef, ghos
             {L_VALUES.map((L) => {
               const [g, f] = lRayEnd(L, yMax);
               return (
-                <text key={`tL${L}`} x={X(g) + (g >= 1 ? 3 : 0)} y={Y(f) + (g >= 1 ? 3 : -3)} text-anchor={g >= 1 ? 'start' : 'middle'}>
+                <text
+                  key={`tL${L}`}
+                  x={X(g) + (g >= 1 ? 3 : 0)}
+                  y={Y(f) + (g >= 1 ? 3 : -3)}
+                  text-anchor={g >= 1 ? 'start' : 'middle'}
+                >
                   L{fmt(L, 0)}
                 </text>
               );
@@ -190,24 +258,58 @@ export function Spacemate({ points, yMax, isolines, active, onPick, svgRef, ghos
           {ghosts.map((p) => {
             const x = X(Math.min(1, Math.max(0, p.GSI)));
             const y = Y(Math.min(yMax, Math.max(0, p.FSI)));
-            const common = { fill: 'none', stroke: p.color, 'stroke-width': 1.4, opacity: 0.9, 'data-ghost': p.id };
+            const common = {
+              fill: 'none',
+              stroke: p.color,
+              'stroke-width': 1.4,
+              opacity: 0.9,
+              'data-ghost': p.id,
+            };
             if (p.kind === 'lot') return <circle key={`g${p.id}`} cx={x} cy={y} r={3.6} {...common} />;
-            if (p.kind === 'island') return <rect key={`g${p.id}`} x={x - 4} y={y - 4} width={8} height={8} {...common} />;
-            return <path key="gfabric" d={`M${x},${y - 8} L${x + 6.5},${y + 5} L${x - 6.5},${y + 5} Z`} {...common} />;
+            if (p.kind === 'island')
+              return <rect key={`g${p.id}`} x={x - 4} y={y - 4} width={8} height={8} {...common} />;
+            return (
+              <path
+                key="gfabric"
+                d={`M${x},${y - 8} L${x + 6.5},${y + 5} L${x - 6.5},${y + 5} Z`}
+                {...common}
+              />
+            );
           })}
           {arrows.map((a, i) => (
-            <line key={`a${i}`} x1={X(a.from[0])} y1={Y(a.from[1])} x2={X(a.to[0])} y2={Y(a.to[1])} stroke="#0b7a3e" stroke-width={2} marker-end="url(#sm-arrow)" />
+            <line
+              key={`a${i}`}
+              x1={X(a.from[0])}
+              y1={Y(a.from[1])}
+              x2={X(a.to[0])}
+              y2={Y(a.to[1])}
+              stroke="#0b7a3e"
+              stroke-width={2}
+              marker-end="url(#sm-arrow)"
+            />
           ))}
         </g>
         {/* points */}
         <g clip-path="url(#sm-plot)">
           {sorted.map((p) => mark(p, false))}
-          {chain.length > 1 && <polyline points={chain.map((p) => `${X(p.GSI)},${Y(p.FSI)}`).join(' ')} fill="none" stroke="#0b0b0b" stroke-width={3} stroke-linejoin="round" />}
+          {chain.length > 1 && (
+            <polyline
+              points={chain.map((p) => `${X(p.GSI)},${Y(p.FSI)}`).join(' ')}
+              fill="none"
+              stroke="#0b0b0b"
+              stroke-width={3}
+              stroke-linejoin="round"
+            />
+          )}
           {chain.map((p) => mark(p, true))}
         </g>
       </svg>
       {tip && hover && (
-        <div class="tooltip" style={{ left: Math.min(hover.x + 12, w - 200), top: hover.y + 12 }} role="tooltip">
+        <div
+          class="tooltip"
+          style={{ left: Math.min(hover.x + 12, w - 200), top: hover.y + 12 }}
+          role="tooltip"
+        >
           <strong>
             {t(`entity.${tip.kind}`)} {tip.kind !== 'fabric' ? tip.id : ''}
           </strong>

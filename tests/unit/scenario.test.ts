@@ -22,7 +22,13 @@ const CROSS: Pt[][] = [
 const S = DEFAULT_HEIGHT_SETTINGS;
 
 describe('proposal scenario', () => {
-  const lots = [[rect(0, 0, 25, 50)], [rect(25, 0, 50, 50)], [rect(50, 0, 100, 50)], [rect(0, 50, 50, 100)], [rect(50, 50, 100, 100)]];
+  const lots = [
+    [rect(0, 0, 25, 50)],
+    [rect(25, 0, 50, 50)],
+    [rect(50, 0, 100, 50)],
+    [rect(0, 50, 50, 100)],
+    [rect(50, 50, 100, 100)],
+  ];
   const buildings = [[rect(5, 5, 15, 15)], [rect(60, 60, 70, 70)]];
   const r = clean(rawOf({ external: rect(0, 0, 100, 100), internal: CROSS, lots, buildings }));
   const sw = r.islands.find((i) => i.geom[0]![0]!.every((p) => p[0] <= 50 && p[1] <= 50))!;
@@ -31,21 +37,33 @@ describe('proposal scenario', () => {
     r.lots.filter((l) => l.islandId === sw.id).map((l) => ({ id: l.id, geom: l.geom })),
     params,
   );
-  const prop: Proposal = { id: 'p1', name: 'Proposta 1', islandId: sw.id, params, buildings: pb, createdAt: '' };
+  const prop: Proposal = {
+    id: 'p1',
+    name: 'Proposta 1',
+    islandId: sw.id,
+    params,
+    buildings: pb,
+    createdAt: '',
+  };
   const base = computeIndicators(r, {}, S);
   const { result, overrides } = applyProposals(r, [prop], S);
   const ind = computeIndicators(result, {}, S, overrides);
 
   it('replaces buildings only in the chosen island', () => {
     expect(pb).toHaveLength(2);
-    expect(result.buildings.filter((b) => b.islandId === sw.id).every((b) => b.id.startsWith('P-'))).toBe(true);
-    expect(result.buildings.some((b) => b.id === r.buildings.find((x) => x.islandId !== sw.id)!.id)).toBe(true);
+    expect(result.buildings.filter((b) => b.islandId === sw.id).every((b) => b.id.startsWith('P-'))).toBe(
+      true,
+    );
+    expect(result.buildings.some((b) => b.id === r.buildings.find((x) => x.islandId !== sw.id)!.id)).toBe(
+      true,
+    );
   });
 
   it('island FSI = FSI_max (lots fill the island), other islands and N_f unchanged', () => {
     // footprints match g × A within 0.5 % (§8 step 4), so FSI is FSI_max within 0.5 %
     expect(Math.abs(ind.islands.get(sw.id)!.FSI! / 2 - 1)).toBeLessThanOrEqual(0.005);
-    for (const i of r.islands.filter((x) => x.id !== sw.id)) expect(ind.islands.get(i.id)).toEqual(base.islands.get(i.id));
+    for (const i of r.islands.filter((x) => x.id !== sw.id))
+      expect(ind.islands.get(i.id)).toEqual(base.islands.get(i.id));
     expect(ind.fabric.N).toBe(base.fabric.N);
     // fabric GFA grows by the proposal's GFA minus the replaced existing GFA (1 level × 100 m²)
     expect(Math.abs(ind.fabric.F - base.fabric.F - (2 * 2500 - 100))).toBeLessThanOrEqual(0.005 * 2 * 2500);
@@ -60,7 +78,10 @@ describe('proposal scenario', () => {
     expect(back.bbox!.minX).toBeGreaterThanOrEqual(1000);
     expect(back.bbox!.minY).toBeGreaterThanOrEqual(2000);
     const area = back.lines.reduce((a, l) => a + polygonArea([l.pts]), 0);
-    expect(area).toBeCloseTo(pb.reduce((a, b) => a + b.footprint, 0), 1);
+    expect(area).toBeCloseTo(
+      pb.reduce((a, b) => a + b.footprint, 0),
+      1,
+    );
     expect(dxf).toMatch(/ 39\r\n12\.000\r\n/); // 4 levels × 3 m
   });
 

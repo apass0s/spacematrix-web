@@ -85,7 +85,10 @@ export function proposalToDxf(p: Proposal, origin: Pt, floorToFloor: number): st
 }
 
 export function proposalToGeoJson(p: Proposal, origin: Pt, floorToFloor: number, epsg: number): string {
-  const w = (q: Pt) => [Math.round((q[0] + origin[0]) * 1000) / 1000, Math.round((q[1] + origin[1]) * 1000) / 1000];
+  const w = (q: Pt) => [
+    Math.round((q[0] + origin[0]) * 1000) / 1000,
+    Math.round((q[1] + origin[1]) * 1000) / 1000,
+  ];
   const fc = {
     type: 'FeatureCollection',
     name: p.name,

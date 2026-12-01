@@ -35,7 +35,11 @@ export function bulgePoints(p: Pt, q: Pt, bulge: number, stepDeg: number): Pt[] 
 }
 
 /** Expand a vertex list with per-vertex bulges. Bulge i applies to segment i → i+1 (wrapping if closed). */
-export function expandBulges(v: { x: number; y: number; b: number }[], closed: boolean, stepDeg: number): Pt[] {
+export function expandBulges(
+  v: { x: number; y: number; b: number }[],
+  closed: boolean,
+  stepDeg: number,
+): Pt[] {
   if (!v.length) return [];
   const out: Pt[] = [[v[0]!.x, v[0]!.y]];
   const n = v.length;
@@ -50,7 +54,15 @@ export function expandBulges(v: { x: number; y: number; b: number }[], closed: b
 }
 
 /** Arc from start to end angle (radians). ccw=true sweeps counter-clockwise. Includes both ends. */
-export function arcPoints(cx: number, cy: number, r: number, a0: number, a1: number, ccw: boolean, stepDeg: number): Pt[] {
+export function arcPoints(
+  cx: number,
+  cy: number,
+  r: number,
+  a0: number,
+  a1: number,
+  ccw: boolean,
+  stepDeg: number,
+): Pt[] {
   let sweep = ccw ? a1 - a0 : -(a0 - a1);
   if (ccw) {
     while (sweep <= 0) sweep += TAU;

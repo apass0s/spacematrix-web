@@ -10,6 +10,7 @@ import { LayerToggles, ParamsForm } from './Controls';
 import { downloadText } from './download';
 import { InputFiles } from './InputFiles';
 import { fixText, qty, SEVERITY_COLOR } from './fixText';
+import { InfoButton } from './Info';
 
 export function FabricSummary({ r }: { r: CleanResult }) {
   const sumIslands = r.islands.reduce((a, s) => a + s.area, 0);
@@ -53,14 +54,23 @@ export function ReportScreen({ r }: { r: CleanResult }) {
   };
 
   const exportJson = () => {
-    const world = r.fixes.map((f) => ({ ...f, at: f.at ? [f.at[0] + r.origin[0], f.at[1] + r.origin[1]] : null }));
-    downloadText('correcoes.json', JSON.stringify({ origin: r.origin, params: r.params, summary, fixes: world }, null, 2), 'application/json');
+    const world = r.fixes.map((f) => ({
+      ...f,
+      at: f.at ? [f.at[0] + r.origin[0], f.at[1] + r.origin[1]] : null,
+    }));
+    downloadText(
+      'correcoes.json',
+      JSON.stringify({ origin: r.origin, params: r.params, summary, fixes: world }, null, 2),
+      'application/json',
+    );
   };
 
   return (
     <main class="workspace" id="main">
       <aside class="sidebar report" aria-label={t('report.title')}>
-        <h1 class="h2">{t('report.title')}</h1>
+        <h1 class="h2">
+          {t('report.title')} <InfoButton topic="cleaning" />
+        </h1>
         <p class="small muted">{t('report.intro')}</p>
         <section class="card">
           <h2 class="h3">{t('summary.title')}</h2>
@@ -88,13 +98,23 @@ export function ReportScreen({ r }: { r: CleanResult }) {
                 return (
                   <tr key={type} title={t(`fixdesc.${type}`)}>
                     <td>
-                      <input type="checkbox" aria-label={t(`fix.${type}`)} checked={!hidden.includes(type)} onChange={() => toggleType(type)} />
+                      <input
+                        type="checkbox"
+                        aria-label={t(`fix.${type}`)}
+                        checked={!hidden.includes(type)}
+                        onChange={() => toggleType(type)}
+                      />
                     </td>
                     <td>
-                      <span class="dot" style={{ background: SEVERITY_COLOR[sev] }} aria-hidden="true" /> {t(`fix.${type}`)}
+                      <span class="dot" style={{ background: SEVERITY_COLOR[sev] }} aria-hidden="true" />{' '}
+                      {t(`fix.${type}`)}
                     </td>
                     <td class="num">{fmt(summary[type]!.n, 0)}</td>
-                    <td class="num">{unitOf(type) === 'm' || unitOf(type) === 'm2' ? qty(summary[type]!.total, unitOf(type)) : ''}</td>
+                    <td class="num">
+                      {unitOf(type) === 'm' || unitOf(type) === 'm2'
+                        ? qty(summary[type]!.total, unitOf(type))
+                        : ''}
+                    </td>
                   </tr>
                 );
               })}
@@ -114,7 +134,11 @@ export function ReportScreen({ r }: { r: CleanResult }) {
           <ol class="fixes small">
             {shown.map((f) => (
               <li key={f.id}>
-                <button class={`fix-row ${selectedFix.value === f.id ? 'selected' : ''}`} onClick={() => select(f)} disabled={!f.at}>
+                <button
+                  class={`fix-row ${selectedFix.value === f.id ? 'selected' : ''}`}
+                  onClick={() => select(f)}
+                  disabled={!f.at}
+                >
                   <span class="dot" style={{ background: SEVERITY_COLOR[f.severity] }} aria-hidden="true" />
                   <span class="fix-id">{f.id}</span> {fixText(f)}
                 </button>
@@ -126,7 +150,10 @@ export function ReportScreen({ r }: { r: CleanResult }) {
           <button class="btn" onClick={exportJson}>
             {t('report.downloadJson')}
           </button>
-          <button class="btn" onClick={() => downloadText('correcoes.csv', fixesToCsv(r.fixes, r.origin), 'text/csv')}>
+          <button
+            class="btn"
+            onClick={() => downloadText('correcoes.csv', fixesToCsv(r.fixes, r.origin), 'text/csv')}
+          >
             {t('report.downloadCsv')}
           </button>
           <button class="btn primary" onClick={() => (step.value = 'main')}>
@@ -135,7 +162,7 @@ export function ReportScreen({ r }: { r: CleanResult }) {
         </div>
       </aside>
       <section class="map-col">
-        <LayerToggles vis={visibleLayers} />
+        <LayerToggles vis={visibleLayers} swatches />
         <MapView
           layers={layers}
           bbox={bboxOf(r)}

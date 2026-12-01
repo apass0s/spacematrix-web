@@ -43,7 +43,10 @@ function shapesOf(mp: MPoly): THREE.Shape[] {
 }
 
 /** Merge per-feature geometries into one mesh, keeping the triangle → key map. */
-function indexedMesh(items: { key: string; geoms: THREE.BufferGeometry[]; color: THREE.Color }[], material: THREE.Material): Indexed | null {
+function indexedMesh(
+  items: { key: string; geoms: THREE.BufferGeometry[]; color: THREE.Color }[],
+  material: THREE.Material,
+): Indexed | null {
   const all: THREE.BufferGeometry[] = [];
   const triKey: string[] = [];
   const ranges = new Map<string, [number, number]>();
@@ -151,12 +154,20 @@ export function Map3D({ r, ind, style, visible, highlight, bbox, onPick }: Map3D
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = false;
     controls.maxPolarAngle = Math.PI / 2 - 0.02;
+    // keyboard: the canvas is focusable and the arrow keys pan
+    renderer.domElement.tabIndex = 0;
+    controls.listenToKeyEvents(renderer.domElement);
     scene.add(new THREE.HemisphereLight(0xffffff, 0x9a958a, 1.9));
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
     sun.position.set(cx - size, cy - size * 0.6, size * 1.2);
     sun.target.position.set(cx, cy, 0);
     scene.add(sun, sun.target);
-    const groups = { flat: new THREE.Group(), buildings: new THREE.Group(), lines: new THREE.Group(), focus: new THREE.Group() };
+    const groups = {
+      flat: new THREE.Group(),
+      buildings: new THREE.Group(),
+      lines: new THREE.Group(),
+      focus: new THREE.Group(),
+    };
     Object.values(groups).forEach((g) => scene.add(g));
     const render = () => renderer.render(scene, camera);
     s3.current = { renderer, scene, camera, controls, groups, buildings: null, flat: [], render };
@@ -178,10 +189,18 @@ export function Map3D({ r, ind, style, visible, highlight, bbox, onPick }: Map3D
     const hit = (e: PointerEvent): string | null => {
       const s = s3.current!;
       const rect = renderer.domElement.getBoundingClientRect();
-      const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+      const ndc = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1,
+      );
       ray.setFromCamera(ndc, camera);
-      const targets = [s.buildings, ...s.flat].filter((x): x is Indexed => !!x && x.mesh.visible && x.mesh.parent?.visible !== false);
-      const hits = ray.intersectObjects(targets.map((x) => x.mesh), false);
+      const targets = [s.buildings, ...s.flat].filter(
+        (x): x is Indexed => !!x && x.mesh.visible && x.mesh.parent?.visible !== false,
+      );
+      const hits = ray.intersectObjects(
+        targets.map((x) => x.mesh),
+        false,
+      );
       for (const h of hits) {
         const idx = targets.find((x) => x.mesh === h.object);
         if (idx && h.faceIndex !== undefined && h.faceIndex !== null) return idx.triKey[h.faceIndex] ?? null;
@@ -191,7 +210,8 @@ export function Map3D({ r, ind, style, visible, highlight, bbox, onPick }: Map3D
     let down: [number, number] | null = null;
     const onDown = (e: PointerEvent) => (down = [e.clientX, e.clientY]);
     const onUp = (e: PointerEvent) => {
-      if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 4) pickRef.current(hit(e), e.shiftKey || e.ctrlKey || e.metaKey);
+      if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 4)
+        pickRef.current(hit(e), e.shiftKey || e.ctrlKey || e.metaKey);
       down = null;
     };
     let pending = false;
@@ -226,7 +246,14 @@ export function Map3D({ r, ind, style, visible, highlight, bbox, onPick }: Map3D
     if (!s) return;
     clearGroup(s.groups.flat);
     clearGroup(s.groups.lines);
-    const mat = () => new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    const mat = () =>
+      new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1,
+      });
     const colorOf = (css: string) => new THREE.Color(css);
     const islands = indexedMesh(
       r.islands.map((i) => ({
@@ -239,7 +266,11 @@ export function Map3D({ r, ind, style, visible, highlight, bbox, onPick }: Map3D
     const lots =
       style.agg === 'lot'
         ? indexedMesh(
-            r.lots.map((l) => ({ key: l.id, geoms: shapesOf(l.geom).map((sh) => new THREE.ShapeGeometry(sh)), color: colorOf(style.fillFor('lot', l.id)) })),
+            r.lots.map((l) => ({
+              key: l.id,
+              geoms: shapesOf(l.geom).map((sh) => new THREE.ShapeGeometry(sh)),
+              color: colorOf(style.fillFor('lot', l.id)),
+            })),
             mat(),
           )
         : null;
@@ -256,23 +287,33 @@ export function Map3D({ r, ind, style, visible, highlight, bbox, onPick }: Map3D
       s.groups.flat.add(islands.mesh);
       s.flat.push(islands);
     }
-    // outlines of the non-coloured aggregation, plus thin lot edges
-    const lotLines = new THREE.LineSegments(segmentsOf(r.lots.flatMap((l) => l.geom.flat()), true, Z.outlines), new THREE.LineBasicMaterial({ color: style.agg === 'lot' ? '#ffffff' : '#5d5848' }));
+    // lot outlines (islands are fill-only: their edges are the network lines)
+    const lotLines = new THREE.LineSegments(
+      segmentsOf(
+        r.lots.flatMap((l) => l.geom.flat()),
+        true,
+        Z.outlines,
+      ),
+      new THREE.LineBasicMaterial({ color: '#4a463b' }),
+    );
     lotLines.name = 'lots';
-    const islLines = new THREE.LineSegments(segmentsOf(r.islands.flatMap((i) => i.geom.flat()), true, Z.outlines + 0.01), new THREE.LineBasicMaterial({ color: '#2e2b24' }));
-    islLines.name = 'islands';
     const net = (kind: 'internal' | 'dangle' | 'external') => {
       const g = segmentsOf(
         r.network.filter((e) => e.kind === kind).map((e) => e.pts),
         false,
         Z.network,
       );
-      const line = new THREE.LineSegments(g, kind === 'external' ? new THREE.LineDashedMaterial({ color: NET_COLOR.external, dashSize: 6, gapSize: 4 }) : new THREE.LineBasicMaterial({ color: NET_COLOR[kind] }));
+      const line = new THREE.LineSegments(
+        g,
+        kind === 'external'
+          ? new THREE.LineDashedMaterial({ color: NET_COLOR.external, dashSize: 6, gapSize: 4 })
+          : new THREE.LineBasicMaterial({ color: NET_COLOR[kind] }),
+      );
       if (kind === 'external') line.computeLineDistances();
       line.name = 'network';
       return line;
     };
-    s.groups.lines.add(lotLines, islLines, net('internal'), net('dangle'), net('external'));
+    s.groups.lines.add(lotLines, net('internal'), net('dangle'), net('external'));
     s.render();
   }, [r, ind, style.agg, style.fillFor]);
 
@@ -285,7 +326,13 @@ export function Map3D({ r, ind, style, visible, highlight, bbox, onPick }: Map3D
     const idx = indexedMesh(
       r.buildings.map((b) => {
         const h = Math.max(0.2, ind.buildings.get(b.id)?.height ?? 0);
-        return { key: b.id, geoms: shapesOf(b.geom).map((sh) => new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 1 })), color: BUILDING_COLOR };
+        return {
+          key: b.id,
+          geoms: shapesOf(b.geom).map(
+            (sh) => new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 1 }),
+          ),
+          color: BUILDING_COLOR,
+        };
       }),
       material,
     );
@@ -321,7 +368,8 @@ export function Map3D({ r, ind, style, visible, highlight, bbox, onPick }: Map3D
       );
       s.groups.focus.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#0057d9' })));
     }
-    for (const g of [s.groups.flat, s.groups.lines, s.groups.buildings]) for (const c of g.children) c.visible = visible[c.name] !== false;
+    for (const g of [s.groups.flat, s.groups.lines, s.groups.buildings])
+      for (const c of g.children) c.visible = visible[c.name] !== false;
     s.render();
   }, [highlight, visible, r, ind, style.agg, style.fillFor]);
 

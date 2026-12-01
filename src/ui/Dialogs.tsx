@@ -3,7 +3,15 @@ import { DEFAULT_HEIGHT_SETTINGS, type HeightSettings } from '../indicators/comp
 import { fmt, lang, t } from '../i18n';
 import { heightSettings, setHeightSettings } from '../store/analysis';
 import { dataset } from '../store/app';
-import { currentProject, deleteSaved, listSaved, openFromBrowser, openProjectText, saveToBrowser, type SavedInfo } from '../store/project';
+import {
+  currentProject,
+  deleteSaved,
+  listSaved,
+  openFromBrowser,
+  openProjectText,
+  saveToBrowser,
+  type SavedInfo,
+} from '../store/project';
 import { downloadText } from './download';
 import { Modal } from './Modal';
 
@@ -25,19 +33,48 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         <label class="param">
           <span>{t('settings.floorToFloor')}</span>
           <span class="inline">
-            <input type="number" min={0.5} step={0.1} value={s.floorToFloor} onInput={(e) => setS({ ...s, floorToFloor: Math.max(0.5, parseFloat((e.currentTarget as HTMLInputElement).value) || 3) })} />
+            <input
+              type="number"
+              min={0.5}
+              step={0.1}
+              value={s.floorToFloor}
+              onInput={(e) =>
+                setS({
+                  ...s,
+                  floorToFloor: Math.max(0.5, parseFloat((e.currentTarget as HTMLInputElement).value) || 3),
+                })
+              }
+            />
             <span class="unit">m</span>
           </span>
         </label>
         <label class="param">
           <span>{t('settings.defaultLevels')}</span>
           <span class="inline">
-            <input type="number" min={0} step={1} value={s.defaultLevels} onInput={(e) => setS({ ...s, defaultLevels: Math.max(0, Math.floor(parseFloat((e.currentTarget as HTMLInputElement).value) || 0)) })} />
+            <input
+              type="number"
+              min={0}
+              step={1}
+              value={s.defaultLevels}
+              onInput={(e) =>
+                setS({
+                  ...s,
+                  defaultLevels: Math.max(
+                    0,
+                    Math.floor(parseFloat((e.currentTarget as HTMLInputElement).value) || 0),
+                  ),
+                })
+              }
+            />
             <span class="unit" />
           </span>
         </label>
         <label class="inline small">
-          <input type="checkbox" checked={s.subFloorAsOne} onChange={() => setS({ ...s, subFloorAsOne: !s.subFloorAsOne })} />
+          <input
+            type="checkbox"
+            checked={s.subFloorAsOne}
+            onChange={() => setS({ ...s, subFloorAsOne: !s.subFloorAsOne })}
+          />
           {t('settings.subFloorAsOne', { ftf: fmt(s.floorToFloor, 1) })}
         </label>
         <p class="small muted">{t('settings.gfaNote')}</p>
@@ -76,7 +113,11 @@ export function ProjectDialog({ onClose }: { onClose: () => void }) {
         <div class="row">
           <label class="inline">
             {t('project.name')}
-            <input type="text" value={name} onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)} />
+            <input
+              type="text"
+              value={name}
+              onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)}
+            />
           </label>
           <button
             class="btn primary"

@@ -152,7 +152,14 @@ export function distance(a: MPoly, b: MPoly): number {
 // to the 1 mm grid. See DECISOES.md D18.
 
 function toPC(mp: MPoly): PcMulti {
-  return mp.filter((p) => p[0] && p[0].length >= 3).map((p) => p.map((r) => [...r.map((q) => [q[0], q[1]] as [number, number]), [r[0]![0], r[0]![1]] as [number, number]]));
+  return mp
+    .filter((p) => p[0] && p[0].length >= 3)
+    .map((p) =>
+      p.map((r) => [
+        ...r.map((q) => [q[0], q[1]] as [number, number]),
+        [r[0]![0], r[0]![1]] as [number, number],
+      ]),
+    );
 }
 
 function fromPC(m: PcMulti): MPoly {
@@ -166,7 +173,12 @@ function fromPC(m: PcMulti): MPoly {
         const l = ring[ring.length - 1];
         if (!l || l[0] !== q[0] || l[1] !== q[1]) ring.push(q);
       }
-      while (ring.length > 1 && ring[0]![0] === ring[ring.length - 1]![0] && ring[0]![1] === ring[ring.length - 1]![1]) ring.pop();
+      while (
+        ring.length > 1 &&
+        ring[0]![0] === ring[ring.length - 1]![0] &&
+        ring[0]![1] === ring[ring.length - 1]![1]
+      )
+        ring.pop();
       if (ring.length >= 3 && Math.abs(signedArea(ring)) > 1e-9) rings.push(ring);
       else if (!rings.length) break; // degenerate outer ring: drop the polygon
     }
@@ -175,8 +187,10 @@ function fromPC(m: PcMulti): MPoly {
   return out;
 }
 
-export const intersection = (a: MPoly, b: MPoly): MPoly => (a.length && b.length ? fromPC(pc.intersection(toPC(a), toPC(b))) : []);
-export const difference = (a: MPoly, b: MPoly): MPoly => (!a.length ? [] : !b.length ? a : fromPC(pc.difference(toPC(a), toPC(b))));
+export const intersection = (a: MPoly, b: MPoly): MPoly =>
+  a.length && b.length ? fromPC(pc.intersection(toPC(a), toPC(b))) : [];
+export const difference = (a: MPoly, b: MPoly): MPoly =>
+  !a.length ? [] : !b.length ? a : fromPC(pc.difference(toPC(a), toPC(b)));
 export const union2 = (a: MPoly, b: MPoly): MPoly => fromPC(pc.union(toPC(a), toPC(b)));
 
 export function unionAll(parts: MPoly[]): MPoly {
@@ -190,7 +204,8 @@ export function unionAll(parts: MPoly[]): MPoly {
 export function sharedBoundaryLength(a: MPoly, b: MPoly, tol = 1e-3): number {
   const segs = (mp: MPoly) => {
     const s: [Pt, Pt][] = [];
-    for (const p of mp) for (const r of p) for (let i = 0; i < r.length; i++) s.push([r[i]!, r[(i + 1) % r.length]!]);
+    for (const p of mp)
+      for (const r of p) for (let i = 0; i < r.length; i++) s.push([r[i]!, r[(i + 1) % r.length]!]);
     return s;
   };
   const sb = segs(b);
@@ -205,7 +220,13 @@ export function sharedBoundaryLength(a: MPoly, b: MPoly, tol = 1e-3): number {
     const minY = Math.min(p[1], q[1]) - tol;
     const maxY = Math.max(p[1], q[1]) + tol;
     for (const [r, s] of sb) {
-      if (Math.max(r[0], s[0]) < minX || Math.min(r[0], s[0]) > maxX || Math.max(r[1], s[1]) < minY || Math.min(r[1], s[1]) > maxY) continue;
+      if (
+        Math.max(r[0], s[0]) < minX ||
+        Math.min(r[0], s[0]) > maxX ||
+        Math.max(r[1], s[1]) < minY ||
+        Math.min(r[1], s[1]) > maxY
+      )
+        continue;
       // both endpoints of r–s on the line through p–q?
       const dr = Math.abs((r[0] - p[0]) * uy - (r[1] - p[1]) * ux);
       const ds = Math.abs((s[0] - p[0]) * uy - (s[1] - p[1]) * ux);
@@ -222,7 +243,8 @@ export function sharedBoundaryLength(a: MPoly, b: MPoly, tol = 1e-3): number {
 
 export function lineLen(pts: Pt[]): number {
   let l = 0;
-  for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]);
+  for (let i = 1; i < pts.length; i++)
+    l += Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]);
   return l;
 }
 

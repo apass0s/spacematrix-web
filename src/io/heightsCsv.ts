@@ -9,7 +9,13 @@ export function exportHeightsCsv(r: CleanResult, ind: Indicators): string {
   const rows = r.buildings.map((b) => {
     const c = centroid(b.geom);
     const lv = ind.buildings.get(b.id)!;
-    return [b.id, (c[0] + r.origin[0]).toFixed(3), (c[1] + r.origin[1]).toFixed(3), lv.set ? lv.height.toFixed(2) : '', lv.set ? String(lv.levels) : ''].join(',');
+    return [
+      b.id,
+      (c[0] + r.origin[0]).toFixed(3),
+      (c[1] + r.origin[1]).toFixed(3),
+      lv.set ? lv.height.toFixed(2) : '',
+      lv.set ? String(lv.levels) : '',
+    ].join(',');
   });
   return ['id,cx,cy,altura,pavimentos', ...rows].join('\n');
 }
@@ -32,7 +38,10 @@ function num(s: string | undefined): number | null {
 }
 
 export function importHeightsCsv(text: string, r: CleanResult, tol = 1): ImportResult {
-  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim());
+  const lines = text
+    .replace(/^\uFEFF/, '')
+    .split(/\r?\n/)
+    .filter((l) => l.trim());
   const out: ImportResult = { items: [], byId: 0, byCentroid: 0, unmatched: 0, invalid: 0 };
   if (!lines.length) return out;
   // semicolon files (common with decimal commas) or comma files

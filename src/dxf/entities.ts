@@ -1,7 +1,15 @@
 // Entity → geometry conversion, with INSERT expansion and OCS handling.
 import { arcPoints, ellipsePoints, expandBulges, splinePoints } from './curves';
 import { num, readDxf, str, DxfError, type Pair, type RawDxf, type RawEntity } from './reader';
-import { DEFAULT_PARSE_OPTIONS, type DxfLine, type DxfParseResult, type DxfPolygon, type Msg, type ParseOptions, type Pt } from './types';
+import {
+  DEFAULT_PARSE_OPTIONS,
+  type DxfLine,
+  type DxfParseResult,
+  type DxfPolygon,
+  type Msg,
+  type ParseOptions,
+  type Pt,
+} from './types';
 import { bboxOf, pointInRing, signedArea } from '../geom/ring';
 
 const DEG = Math.PI / 180;
@@ -275,7 +283,8 @@ function emitEntity(e: RawEntity, t: Affine, layerOverride: string | null, ctx: 
   const step = ctx.opt.arcStepDeg;
   const tt = (o: Affine) => compose(t, o);
   const line = (pts: Pt[], closed: boolean, m: Affine) => {
-    if (pts.length >= 2) ctx.lines.push({ pts: pts.map((p) => apply(m, p)), closed, layer, handle, entity: e.type });
+    if (pts.length >= 2)
+      ctx.lines.push({ pts: pts.map((p) => apply(m, p)), closed, layer, handle, entity: e.type });
   };
   switch (e.type) {
     case 'HATCH': {
@@ -309,7 +318,15 @@ function emitEntity(e: RawEntity, t: Affine, layerOverride: string | null, ctx: 
       break;
     case 'ARC':
       line(
-        arcPoints(num(e, 10, 0), num(e, 20, 0), num(e, 40, 0), num(e, 50, 0) * DEG, num(e, 51, 0) * DEG, true, step),
+        arcPoints(
+          num(e, 10, 0),
+          num(e, 20, 0),
+          num(e, 40, 0),
+          num(e, 50, 0) * DEG,
+          num(e, 51, 0) * DEG,
+          true,
+          step,
+        ),
         false,
         tt(ocs(e, (w) => warn(ctx, w))),
       );
@@ -324,7 +341,17 @@ function emitEntity(e: RawEntity, t: Affine, layerOverride: string | null, ctx: 
       const t0 = num(e, 41, 0);
       const t1 = num(e, 42, 2 * Math.PI);
       const full = Math.abs(t1 - t0 - 2 * Math.PI) < 1e-9;
-      const pts = ellipsePoints(num(e, 10, 0), num(e, 20, 0), num(e, 11, 1), num(e, 21, 0), num(e, 40, 1), t0, t1, true, step);
+      const pts = ellipsePoints(
+        num(e, 10, 0),
+        num(e, 20, 0),
+        num(e, 11, 1),
+        num(e, 21, 0),
+        num(e, 40, 1),
+        t0,
+        t1,
+        true,
+        step,
+      );
       if (full) pts.pop();
       line(pts, full, t);
       break;
@@ -343,7 +370,10 @@ function emitEntity(e: RawEntity, t: Affine, layerOverride: string | null, ctx: 
         else if (p.c === 41) w.push(parseFloat(p.v));
       }
       const flags = num(e, 70, 0);
-      const pts = ctrl.length >= 2 ? splinePoints(num(e, 71, 3), knots, ctrl, w.length ? w : null, ctx.opt.splineSegmentsPerSpan) : fit;
+      const pts =
+        ctrl.length >= 2
+          ? splinePoints(num(e, 71, 3), knots, ctrl, w.length ? w : null, ctx.opt.splineSegmentsPerSpan)
+          : fit;
       line(pts, (flags & 1) === 1, t);
       break;
     }

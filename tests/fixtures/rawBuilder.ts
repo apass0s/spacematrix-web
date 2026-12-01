@@ -12,9 +12,21 @@ export const rect = (x0: number, y0: number, x1: number, y1: number): Pt[] => [
 ];
 
 const poly = (rings: Pt[][]): DxfPolygon => ({ rings, layer: '0', handle: '', entity: 'TEST' });
-const line = (pts: Pt[], closed = false): DxfLine => ({ pts, closed, layer: '0', handle: '', entity: 'TEST' });
+const line = (pts: Pt[], closed = false): DxfLine => ({
+  pts,
+  closed,
+  layer: '0',
+  handle: '',
+  entity: 'TEST',
+});
 
-export function rawOf(d: { buildings?: Pt[][][]; lots?: Pt[][][]; external: Pt[]; internal?: Pt[][]; externalFlaggedClosed?: boolean }): RawDataset {
+export function rawOf(d: {
+  buildings?: Pt[][][];
+  lots?: Pt[][][];
+  external: Pt[];
+  internal?: Pt[][];
+  externalFlaggedClosed?: boolean;
+}): RawDataset {
   const role = (r: Role, polygons: DxfPolygon[], lines: DxfLine[]) => ({
     role: r,
     fileName: `${r}.dxf`,
@@ -36,8 +48,16 @@ export function rawOf(d: { buildings?: Pt[][][]; lots?: Pt[][][]; external: Pt[]
       buildings: role('buildings', (d.buildings ?? []).map(poly), []),
       lots: role('lots', (d.lots ?? []).map(poly), []),
       // by default the outline is open with first == last, like externas.dxf
-      external: role('external', [], [d.externalFlaggedClosed ? line(d.external, true) : line([...d.external, d.external[0]!])]),
-      internal: role('internal', [], (d.internal ?? []).map((l) => line(l))),
+      external: role(
+        'external',
+        [],
+        [d.externalFlaggedClosed ? line(d.external, true) : line([...d.external, d.external[0]!])],
+      ),
+      internal: role(
+        'internal',
+        [],
+        (d.internal ?? []).map((l) => line(l)),
+      ),
     },
   };
 }

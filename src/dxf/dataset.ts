@@ -43,7 +43,10 @@ export interface RawDataset {
 /** Ring closure tolerance used only to recognise "closed but not flagged" polylines at parse time (m). */
 const CLOSE_EPS = 1e-6;
 
-function toRole(role: Role, res: DxfParseResult): { polygons: DxfPolygon[]; lines: DxfLine[]; warnings: Msg[]; errors: Msg[] } {
+function toRole(
+  role: Role,
+  res: DxfParseResult,
+): { polygons: DxfPolygon[]; lines: DxfLine[]; warnings: Msg[]; errors: Msg[] } {
   const warnings: Msg[] = [];
   const errors: Msg[] = [];
   let polygons: DxfPolygon[] = [];
@@ -70,11 +73,14 @@ function toRole(role: Role, res: DxfParseResult): { polygons: DxfPolygon[]; line
     const implicit = lines.filter((l) => l.closedImplicitly).length;
     if (implicit) warnings.push({ code: 'warn.implicitlyClosed', params: { count: implicit } });
     if (res.polygons.length) {
-      for (const p of res.polygons) for (const r of p.rings) lines.push({ pts: r, closed: true, layer: p.layer, handle: p.handle, entity: 'HATCH' });
+      for (const p of res.polygons)
+        for (const r of p.rings)
+          lines.push({ pts: r, closed: true, layer: p.layer, handle: p.handle, entity: 'HATCH' });
       warnings.push({ code: 'warn.hatchAsLines', params: { count: res.polygons.length } });
     }
     if (!lines.length) errors.push({ code: 'error.noLines' });
-    if (role === 'external' && lines.length && !lines.some((l) => l.closed)) warnings.push({ code: 'warn.externalNotClosed' });
+    if (role === 'external' && lines.length && !lines.some((l) => l.closed))
+      warnings.push({ code: 'warn.externalNotClosed' });
   }
   return { polygons, lines, warnings, errors };
 }
@@ -108,7 +114,9 @@ export function buildDataset(files: FileInput[], opt: ParseOptions = DEFAULT_PAR
   if (!gb) throw new DxfError('error.emptyFiles');
   // whole-metre origin keeps exported coordinates exact
   const origin: Pt = [Math.floor(gb.minX), Math.floor(gb.minY)];
-  const tx = (s: number) => (p: Pt): Pt => [p[0] * s - origin[0], p[1] * s - origin[1]];
+  const tx =
+    (s: number) =>
+    (p: Pt): Pt => [p[0] * s - origin[0], p[1] * s - origin[1]];
   const roles: Partial<Record<Role, RoleData>> = {};
   for (const { f, res, units } of parsed) {
     const t = tx(units.scale);
@@ -136,19 +144,22 @@ export function buildDataset(files: FileInput[], opt: ParseOptions = DEFAULT_PAR
       },
     };
   }
-  const bbox: BBox = { minX: gb.minX - origin[0], minY: gb.minY - origin[1], maxX: gb.maxX - origin[0], maxY: gb.maxY - origin[1] };
+  const bbox: BBox = {
+    minX: gb.minX - origin[0],
+    minY: gb.minY - origin[1],
+    maxX: gb.maxX - origin[0],
+    maxY: gb.maxY - origin[1],
+  };
   return { origin, bbox, roles };
 }
 
 /** Guess a file's role from its name (PT/EN keywords). External is checked before internal ("vias externas"). */
 export function guessRole(fileName: string): Role | null {
-  const n = fileName
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '');
+  const n = fileName.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   if (/edif|build|bldg|predi|footprint|constru/.test(n)) return 'buildings';
   if (/lote|\blots?\b|parcel|terreno|plot/.test(n)) return 'lots';
   if (/extern|outer|perim|limite|boundary|contorno|edge/.test(n)) return 'external';
-  if (/intern|inner|vias|street|ruas?\b|network|rede|eixo|axis|centerline|centreline/.test(n)) return 'internal';
+  if (/intern|inner|vias|street|ruas?\b|network|rede|eixo|axis|centerline|centreline/.test(n))
+    return 'internal';
   return null;
 }

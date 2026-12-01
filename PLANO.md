@@ -4,18 +4,18 @@
 
 Measured independently with a scratch Python/Shapely script, which mirrors `scripts/inspect-dxf.mjs`. The Node script itself waits on Node.js being installed (see §6).
 
-| File | Result | vs PROMPT §1 |
-|---|---|---|
-| edificacoes.dxf | AC1018, $INSUNITS=1, 354 HATCH, layer `0`, SOLID, 1 PolylinePath each, **no bulges**, no edge paths, all valid. Footprint **42,377.7 m²**. Overlaps **24.9 m²** over 19 pairs. **4** buildings outside every lot, at distances 0.69 / 1.56 / 2.56 / 4.86 m | ✔ |
-| lotes.dxf | 296 HATCH, same conventions, all valid. Area **209,842.7 m²**. Overlaps **114.5 m²** over 101 pairs. Every lot lies ≥ 97% inside one island | ✔ |
-| externas.dxf | 1 LWPOLYLINE, 73 vertices, `closed=False`, first == last. Area **325,979.2 m²**, perimeter **3,321.3 m** | ✔ |
-| internas.dxf | 17 LWPOLYLINE, **3,809.3 m**. Endpoint gaps 0.345, 0.002, 0.462, 0.103, 0.181 m. Buffer(0.5) ∩ lots = **66.1 m²** | ✔ |
-| Containment | 73 buildings have < 95% of their area in a single lot (they straddle lot lines). Σ lots / A_f = 0.644 | info |
+| File            | Result                                                                                                                                                                                                                                                     | vs PROMPT §1 |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| edificacoes.dxf | AC1018, $INSUNITS=1, 354 HATCH, layer `0`, SOLID, 1 PolylinePath each, **no bulges**, no edge paths, all valid. Footprint **42,377.7 m²**. Overlaps **24.9 m²** over 19 pairs. **4** buildings outside every lot, at distances 0.69 / 1.56 / 2.56 / 4.86 m | ✔            |
+| lotes.dxf       | 296 HATCH, same conventions, all valid. Area **209,842.7 m²**. Overlaps **114.5 m²** over 101 pairs. Every lot lies ≥ 97% inside one island                                                                                                                | ✔            |
+| externas.dxf    | 1 LWPOLYLINE, 73 vertices, `closed=False`, first == last. Area **325,979.2 m²**, perimeter **3,321.3 m**                                                                                                                                                   | ✔            |
+| internas.dxf    | 17 LWPOLYLINE, **3,809.3 m**. Endpoint gaps 0.345, 0.002, 0.462, 0.103, 0.181 m. Buffer(0.5) ∩ lots = **66.1 m²**                                                                                                                                          | ✔            |
+| Containment     | 73 buildings have < 95% of their area in a single lot (they straddle lot lines). Σ lots / A_f = 0.644                                                                                                                                                      | info         |
 
 ### ⚠ Discrepancy: 24 islands, not 21
 
 - Line 0 of `internas.dxf` is **one self-intersecting polyline** (6 vertices, 663 m). Its last segment (76 m) **crosses its own segment 1 and overshoots it by 0.535 m**. It is not a dead end.
-- A check that measures endpoint gaps only against *other* lines reports this end as 76 m from the network. That is probably where the "≈ 76 m dangle" came from.
+- A check that measures endpoint gaps only against _other_ lines reports this end as 76 m from the network. That is probably where the "≈ 76 m dangle" came from.
 - With correct noding, every cleaning variant I tried gives **24 faces**:
   - extend undershoots ≤ 0.5 m;
   - node, including self-intersections;
@@ -26,21 +26,21 @@ Measured independently with a scratch Python/Shapely script, which mirrors `scri
 
 ## 2. Book notes (printed pages; PDF page ≈ ⌊printed/2⌋ + 3, two-page spreads)
 
-| Concept | Printed page |
-|---|---|
-| Network density (concept) | 86–88 |
-| Four variables; base land area A; lot / island / fabric / district definitions | 89–93 |
-| Network length l (internal vs external, half of the external) | 94 |
-| Gross floor area F | 94 |
-| Footprint B | 95 |
-| N, FSI, GSI (formulas 1–3) | 96 |
-| L, OSR, Tare (formulas 4–6) | 97 |
-| Spacematrix representation | 99 |
-| Scale and variation | 101 |
-| Intrinsic properties of the island | 113 |
-| Intrinsic properties of the urban fabric | 127 |
-| Urban fabric types | 133 |
-| Derivation of formulae | 231 |
+| Concept                                                                        | Printed page |
+| ------------------------------------------------------------------------------ | ------------ |
+| Network density (concept)                                                      | 86–88        |
+| Four variables; base land area A; lot / island / fabric / district definitions | 89–93        |
+| Network length l (internal vs external, half of the external)                  | 94           |
+| Gross floor area F                                                             | 94           |
+| Footprint B                                                                    | 95           |
+| N, FSI, GSI (formulas 1–3)                                                     | 96           |
+| L, OSR, Tare (formulas 4–6)                                                    | 97           |
+| Spacematrix representation                                                     | 99           |
+| Scale and variation                                                            | 101          |
+| Intrinsic properties of the island                                             | 113          |
+| Intrinsic properties of the urban fabric                                       | 127          |
+| Urban fabric types                                                             | 133          |
+| Derivation of formulae                                                         | 231          |
 
 **Note:** the book draws island borders at the edge of the public street (p. 93), so the network area is tare between island and fabric. The spec (§1, §12) uses **centreline faces** instead, so Σ A_island = A_f. Consequences:
 
@@ -83,20 +83,20 @@ Persistence: IndexedDB (idb-keyval) + JSON download
 
 ## 4. Stack and why
 
-| Concern | Choice | Why |
-|---|---|---|
-| Build | Vite 5 + TypeScript strict | As specified; fast; `base: '/spacematrix-web/'` |
-| UI | **Preact 10 + @preact/signals** (~5 kB) | Components and JSX for panels, tables and modals, without Svelte's compiler or React's weight. Signals give fine-grained updates when a height changes |
-| DXF | **Own parser** (`src/dxf/`) | Data uses only HATCH/PolylinePath + LWPOLYLINE. `dxf-parser` has weak or no HATCH boundary support (to confirm in Phase 1 with a test). A group-code parser is about 400 lines and fully testable |
-| Geometry | **jsts** 2.x | Polygonizer, noding, buffer, overlay, `GeometryFixer` |
-| Spatial index | **flatbush** | Static, fast, tiny; rebuilt when the geometry changes |
-| 2D | Canvas2D + **d3-zoom** | As specified |
-| 3D | **three** + OrbitControls | Merged `BufferGeometry` per layer; picking via `faceIndex → id` map |
-| Charts | **d3-selection/scale/axis/scale-chromatic** (modular imports) | Spacemate, legends, silhouette chart |
-| Worker RPC | **comlink** | Typed, tiny |
-| Storage | **idb-keyval** | IndexedDB in one line |
-| Tests | Vitest (+ jsdom where needed), Playwright (1 E2E) | As specified |
-| Lint | ESLint (typescript-eslint) + Prettier | As specified |
+| Concern       | Choice                                                        | Why                                                                                                                                                                                               |
+| ------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build         | Vite 5 + TypeScript strict                                    | As specified; fast; `base: '/spacematrix-web/'`                                                                                                                                                   |
+| UI            | **Preact 10 + @preact/signals** (~5 kB)                       | Components and JSX for panels, tables and modals, without Svelte's compiler or React's weight. Signals give fine-grained updates when a height changes                                            |
+| DXF           | **Own parser** (`src/dxf/`)                                   | Data uses only HATCH/PolylinePath + LWPOLYLINE. `dxf-parser` has weak or no HATCH boundary support (to confirm in Phase 1 with a test). A group-code parser is about 400 lines and fully testable |
+| Geometry      | **jsts** 2.x                                                  | Polygonizer, noding, buffer, overlay, `GeometryFixer`                                                                                                                                             |
+| Spatial index | **flatbush**                                                  | Static, fast, tiny; rebuilt when the geometry changes                                                                                                                                             |
+| 2D            | Canvas2D + **d3-zoom**                                        | As specified                                                                                                                                                                                      |
+| 3D            | **three** + OrbitControls                                     | Merged `BufferGeometry` per layer; picking via `faceIndex → id` map                                                                                                                               |
+| Charts        | **d3-selection/scale/axis/scale-chromatic** (modular imports) | Spacemate, legends, silhouette chart                                                                                                                                                              |
+| Worker RPC    | **comlink**                                                   | Typed, tiny                                                                                                                                                                                       |
+| Storage       | **idb-keyval**                                                | IndexedDB in one line                                                                                                                                                                             |
+| Tests         | Vitest (+ jsdom where needed), Playwright (1 E2E)             | As specified                                                                                                                                                                                      |
+| Lint          | ESLint (typescript-eslint) + Prettier                         | As specified                                                                                                                                                                                      |
 
 ## 5. File tree (target)
 
@@ -125,17 +125,17 @@ spacematrix-web/
 
 ## 6. Risks and mitigations
 
-| Risk | Mitigation |
-|---|---|
-| **Node.js is not installed on this machine**, so I can't scaffold or run anything | Needs your go-ahead: `winget install OpenJS.NodeJS.LTS` (or you install it) |
+| Risk                                                                                                                           | Mitigation                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| **Node.js is not installed on this machine**, so I can't scaffold or run anything                                              | Needs your go-ahead: `winget install OpenJS.NodeJS.LTS` (or you install it)                           |
 | **Project lives in OneDrive**: `node_modules` (~200 MB, tens of thousands of files) will sync and may lock files during builds | Move to e.g. `C:\dev\spacematrix-web`, or pause sync / mark `node_modules` "free up space". Your call |
-| JSTS: large (~400 kB), no official TS types, deep import paths | Worker-only; thin typed wrapper `geom/jsts.ts`; local `.d.ts` |
-| Robustness of JSTS noding with near-collinear segments | Local origin + snap-rounding `PrecisionModel` (1 mm grid) before noding |
-| Self-intersecting network polylines (line 0) | Explicitly tested; noding splits them |
-| 73 buildings straddle lot lines | Majority-share assignment (§4.8) + flag; optionally "split by lot" later |
-| Spec's 21-island count vs 24 measured | **Question 1 below** |
-| Performance at 5k buildings: pairwise overlaps | Flatbush candidate pairs only; O(n log n) |
-| Bundled example DXFs are your data | Not bundled unless you approve (Phase 1 question) |
+| JSTS: large (~400 kB), no official TS types, deep import paths                                                                 | Worker-only; thin typed wrapper `geom/jsts.ts`; local `.d.ts`                                         |
+| Robustness of JSTS noding with near-collinear segments                                                                         | Local origin + snap-rounding `PrecisionModel` (1 mm grid) before noding                               |
+| Self-intersecting network polylines (line 0)                                                                                   | Explicitly tested; noding splits them                                                                 |
+| 73 buildings straddle lot lines                                                                                                | Majority-share assignment (§4.8) + flag; optionally "split by lot" later                              |
+| Spec's 21-island count vs 24 measured                                                                                          | **Question 1 below**                                                                                  |
+| Performance at 5k buildings: pairwise overlaps                                                                                 | Flatbush candidate pairs only; O(n log n)                                                             |
+| Bundled example DXFs are your data                                                                                             | Not bundled unless you approve (Phase 1 question)                                                     |
 
 ## 7. Phase deliverables
 

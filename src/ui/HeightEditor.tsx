@@ -3,8 +3,23 @@ import { useMemo, useState } from 'preact/hooks';
 import { fmt, t } from '../i18n';
 import { exportHeightsCsv, importHeightsCsv } from '../io/heightsCsv';
 import type { CleanResult } from '../model/types';
-import { applyHeight, applyMany, canRedo, canUndo, focused, heights, heightSettings, indicators, inputMode, redo, selectedBuildings, setSelection, undo } from '../store/analysis';
+import {
+  applyHeight,
+  applyMany,
+  canRedo,
+  canUndo,
+  focused,
+  heights,
+  heightSettings,
+  indicators,
+  inputMode,
+  redo,
+  selectedBuildings,
+  setSelection,
+  undo,
+} from '../store/analysis';
 import { downloadText } from './download';
+import { InfoButton } from './Info';
 
 export function HeightEditor({ r }: { r: CleanResult }) {
   const sel = selectedBuildings.value;
@@ -18,7 +33,9 @@ export function HeightEditor({ r }: { r: CleanResult }) {
   const [draft, setDraft] = useState<{ key: string; text: string } | null>(null);
   const prefill = useMemo(() => {
     if (!ind || !sel.length) return '';
-    const vals = new Set(sel.map((id) => (mode === 'levels' ? ind.buildings.get(id)?.levels : ind.buildings.get(id)?.height)));
+    const vals = new Set(
+      sel.map((id) => (mode === 'levels' ? ind.buildings.get(id)?.levels : ind.buildings.get(id)?.height)),
+    );
     return vals.size === 1 ? String([...vals][0] ?? '') : '';
   }, [key, ind]);
   const value = draft?.key === key ? draft.text : prefill;
@@ -31,8 +48,12 @@ export function HeightEditor({ r }: { r: CleanResult }) {
   const unset = r.buildings.filter((b) => !heights.value[b.id]).map((b) => b.id);
 
   // lots / islands of the current context: the focused one, else those of the selection
-  const lotIds = focused.value?.startsWith('L') ? [focused.value] : [...new Set(sel.map((id) => byId.get(id)?.lotId).filter((x): x is string => !!x))];
-  const islandIds = focused.value?.startsWith('I') ? [focused.value] : [...new Set(sel.map((id) => byId.get(id)?.islandId).filter((x): x is string => !!x))];
+  const lotIds = focused.value?.startsWith('L')
+    ? [focused.value]
+    : [...new Set(sel.map((id) => byId.get(id)?.lotId).filter((x): x is string => !!x))];
+  const islandIds = focused.value?.startsWith('I')
+    ? [focused.value]
+    : [...new Set(sel.map((id) => byId.get(id)?.islandId).filter((x): x is string => !!x))];
   const inLots = r.buildings.filter((b) => b.lotId && lotIds.includes(b.lotId)).map((b) => b.id);
   const inIslands = r.buildings.filter((b) => b.islandId && islandIds.includes(b.islandId)).map((b) => b.id);
 
@@ -48,7 +69,7 @@ export function HeightEditor({ r }: { r: CleanResult }) {
   return (
     <section class="card" aria-labelledby="heights-title">
       <h2 class="h3" id="heights-title">
-        {t('heights.title')}
+        {t('heights.title')} <InfoButton topic="heights" />
       </h2>
       <p class="small" aria-live="polite">
         {sel.length ? t('heights.selected', { n: sel.length }) : t('heights.none')}
@@ -59,10 +80,20 @@ export function HeightEditor({ r }: { r: CleanResult }) {
         )}
       </p>
       <div class="row small">
-        <button class="btn small" disabled={!inLots.length} onClick={() => setSelection(inLots)} title={lotIds.join(', ')}>
+        <button
+          class="btn small"
+          disabled={!inLots.length}
+          onClick={() => setSelection(inLots)}
+          title={lotIds.join(', ')}
+        >
           {t('heights.allInLot')}
         </button>
-        <button class="btn small" disabled={!inIslands.length} onClick={() => setSelection(inIslands)} title={islandIds.join(', ')}>
+        <button
+          class="btn small"
+          disabled={!inIslands.length}
+          onClick={() => setSelection(inIslands)}
+          title={islandIds.join(', ')}
+        >
           {t('heights.allInIsland')}
         </button>
         <button class="btn small" disabled={!unset.length} onClick={() => setSelection(unset)}>
@@ -75,11 +106,21 @@ export function HeightEditor({ r }: { r: CleanResult }) {
       <fieldset class="mode small">
         <legend class="visually-hidden">{t('heights.mode')}</legend>
         <label class="inline">
-          <input type="radio" name="hmode" checked={mode === 'height'} onChange={() => (inputMode.value = 'height')} />
+          <input
+            type="radio"
+            name="hmode"
+            checked={mode === 'height'}
+            onChange={() => (inputMode.value = 'height')}
+          />
           {t('heights.modeHeight')}
         </label>
         <label class="inline">
-          <input type="radio" name="hmode" checked={mode === 'levels'} onChange={() => (inputMode.value = 'levels')} />
+          <input
+            type="radio"
+            name="hmode"
+            checked={mode === 'levels'}
+            onChange={() => (inputMode.value = 'levels')}
+          />
           {t('heights.modeLevels')}
         </label>
       </fieldset>
@@ -93,22 +134,40 @@ export function HeightEditor({ r }: { r: CleanResult }) {
         <label class="visually-hidden" for="height-value">
           {mode === 'height' ? t('heights.modeHeight') : t('heights.modeLevels')}
         </label>
-        <input id="height-value" class="value" type="number" min={0} step={mode === 'height' ? 0.1 : 1} value={value} disabled={!sel.length} onInput={(e) => setValue((e.currentTarget as HTMLInputElement).value)} />
+        <input
+          id="height-value"
+          class="value"
+          type="number"
+          min={0}
+          step={mode === 'height' ? 0.1 : 1}
+          value={value}
+          disabled={!sel.length}
+          onInput={(e) => setValue((e.currentTarget as HTMLInputElement).value)}
+        />
         <button type="submit" class="btn primary" disabled={!sel.length || !valid}>
           {t('heights.apply')}
         </button>
-        <button type="button" class="btn ghost" disabled={!sel.length} onClick={() => applyHeight(sel, undefined)} title={t('heights.resetHelp')}>
+        <button
+          type="button"
+          class="btn ghost"
+          disabled={!sel.length}
+          onClick={() => applyHeight(sel, undefined)}
+          title={t('heights.resetHelp')}
+        >
           {t('heights.reset')}
         </button>
       </form>
       {belowFloor && (
         <p class="small warn-text" role="alert">
-          {t(s.subFloorAsOne ? 'heights.belowFloorAsOne' : 'heights.belowFloor', { ftf: fmt(s.floorToFloor, 1) })}
+          {t(s.subFloorAsOne ? 'heights.belowFloorAsOne' : 'heights.belowFloor', {
+            ftf: fmt(s.floorToFloor, 1),
+          })}
         </p>
       )}
       {single && (
         <p class="small muted">
-          {sel[0]}: {fmt(single.levels, 0)} {t('heights.levelsShort')} · {fmt(single.height, 1)} m · F {fmt(single.gfa, 1)} m²{!single.set && ` · ${t('flag.heightNotProvided')}`}
+          {sel[0]}: {fmt(single.levels, 0)} {t('heights.levelsShort')} · {fmt(single.height, 1)} m · F{' '}
+          {fmt(single.gfa, 1)} m²{!single.set && ` · ${t('flag.heightNotProvided')}`}
         </p>
       )}
       <div class="row">
@@ -120,7 +179,11 @@ export function HeightEditor({ r }: { r: CleanResult }) {
         </button>
       </div>
       <div class="row small">
-        <button class="btn small" disabled={!ind} onClick={() => ind && downloadText('alturas.csv', exportHeightsCsv(r, ind), 'text/csv')}>
+        <button
+          class="btn small"
+          disabled={!ind}
+          onClick={() => ind && downloadText('alturas.csv', exportHeightsCsv(r, ind), 'text/csv')}
+        >
           {t('heights.exportCsv')}
         </button>
         <label class="btn small" for="heights-csv">
@@ -136,7 +199,14 @@ export function HeightEditor({ r }: { r: CleanResult }) {
             if (!f) return;
             const res = importHeightsCsv(await f.text(), r);
             applyMany(res.items);
-            setMsg(t('heights.imported', { byId: res.byId, byCentroid: res.byCentroid, unmatched: res.unmatched, invalid: res.invalid }));
+            setMsg(
+              t('heights.imported', {
+                byId: res.byId,
+                byCentroid: res.byCentroid,
+                unmatched: res.unmatched,
+                invalid: res.invalid,
+              }),
+            );
             (e.currentTarget as HTMLInputElement).value = '';
           }}
         />

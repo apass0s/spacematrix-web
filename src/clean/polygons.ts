@@ -41,7 +41,8 @@ export function cleanRing(r: Pt[]): Pt[] {
     const last = out[out.length - 1];
     if (!last || last[0] !== q[0] || last[1] !== q[1]) out.push(q);
   }
-  while (out.length > 1 && out[0]![0] === out[out.length - 1]![0] && out[0]![1] === out[out.length - 1]![1]) out.pop();
+  while (out.length > 1 && out[0]![0] === out[out.length - 1]![0] && out[0]![1] === out[out.length - 1]![1])
+    out.pop();
   return out;
 }
 
@@ -52,7 +53,17 @@ function dropSmallParts(f: PFeat, target: Target, p: CleanParams, rep: Report) {
     const before = mpArea(f.geom);
     const dropped = f.geom.filter((q) => !keep.includes(q));
     const after = mpArea(keep);
-    rep.add({ type: 'partDropped', target, src: f.src, before, after, delta: after - before, unit: 'm2', at: interiorPoint(dropped), detail: { parts: dropped.length } });
+    rep.add({
+      type: 'partDropped',
+      target,
+      src: f.src,
+      before,
+      after,
+      delta: after - before,
+      unit: 'm2',
+      at: interiorPoint(dropped),
+      detail: { parts: dropped.length },
+    });
     f.geom = keep;
   }
 }
@@ -63,7 +74,16 @@ export function normalizePolygons(raw: DxfPolygon[], target: Target, p: CleanPar
   raw.forEach((rp, src) => {
     const rings = rp.rings.map(cleanRing).filter((r) => r.length >= 3);
     if (!rings.length) {
-      rep.add({ type: 'tinyRemoved', target, src, before: 0, after: 0, delta: 0, unit: 'm2', at: rp.rings[0]?.[0] ?? null });
+      rep.add({
+        type: 'tinyRemoved',
+        target,
+        src,
+        before: 0,
+        after: 0,
+        delta: 0,
+        unit: 'm2',
+        at: rp.rings[0]?.[0] ?? null,
+      });
       return;
     }
     const v0 = rp.rings.reduce((s, r) => s + r.length, 0);
@@ -71,23 +91,60 @@ export function normalizePolygons(raw: DxfPolygon[], target: Target, p: CleanPar
     if (!isValid(geom)) {
       const before = Math.abs(mpArea(geom));
       geom = makeValid(rings as Poly);
-      rep.add({ type: 'invalidFixed', target, src, before, after: mpArea(geom), delta: mpArea(geom) - before, unit: 'm2', at: geom.length ? interiorPoint(geom) : rings[0]![0]! });
+      rep.add({
+        type: 'invalidFixed',
+        target,
+        src,
+        before,
+        after: mpArea(geom),
+        delta: mpArea(geom) - before,
+        unit: 'm2',
+        at: geom.length ? interiorPoint(geom) : rings[0]![0]!,
+      });
     }
     if (geom.length) {
       const simplified = simplifyPoly(geom, p.simplifyTol);
       if (simplified.length) geom = simplified;
     }
     const v1 = vertexCount(geom);
-    if (v1 < v0) rep.add({ type: 'verticesRemoved', target, src, before: v0, after: v1, delta: v1 - v0, unit: 'n', at: null });
+    if (v1 < v0)
+      rep.add({
+        type: 'verticesRemoved',
+        target,
+        src,
+        before: v0,
+        after: v1,
+        delta: v1 - v0,
+        unit: 'n',
+        at: null,
+      });
     const f: PFeat = { src, geom, flags: [] };
     dropSmallParts(f, target, p, rep);
     const area = mpArea(f.geom);
     if (area < p.minArea) {
-      rep.add({ type: 'tinyRemoved', target, src, before: area, after: 0, delta: -area, unit: 'm2', at: f.geom.length ? interiorPoint(f.geom) : rings[0]![0]! });
+      rep.add({
+        type: 'tinyRemoved',
+        target,
+        src,
+        before: area,
+        after: 0,
+        delta: -area,
+        unit: 'm2',
+        at: f.geom.length ? interiorPoint(f.geom) : rings[0]![0]!,
+      });
       return;
     }
     if (area / mpPerimeter(f.geom) < p.sliverRatio) {
-      rep.add({ type: 'sliverRemoved', target, src, before: area, after: 0, delta: -area, unit: 'm2', at: interiorPoint(f.geom) });
+      rep.add({
+        type: 'sliverRemoved',
+        target,
+        src,
+        before: area,
+        after: 0,
+        delta: -area,
+        unit: 'm2',
+        at: interiorPoint(f.geom),
+      });
       return;
     }
     out.push(f);
@@ -100,7 +157,17 @@ function pruneTiny(feats: PFeat[], target: Target, p: CleanParams, rep: Report):
   return feats.filter((f) => {
     const a = mpArea(f.geom);
     if (a >= p.minArea) return true;
-    if (f.geom.length) rep.add({ type: 'tinyRemoved', target, src: f.src, before: a, after: 0, delta: -a, unit: 'm2', at: interiorPoint(f.geom) });
+    if (f.geom.length)
+      rep.add({
+        type: 'tinyRemoved',
+        target,
+        src: f.src,
+        before: a,
+        after: 0,
+        delta: -a,
+        unit: 'm2',
+        at: interiorPoint(f.geom),
+      });
     return false;
   });
 }
@@ -122,13 +189,19 @@ export function candidatePairs(feats: PFeat[], pad = TOUCH_EPS): [number, number
   const pairs: [number, number][] = [];
   feats.forEach((f, i) => {
     const b = bboxOf(f.geom.flatMap((q) => q[0]!));
-    for (const j of ix.search(b.minX - pad, b.minY - pad, b.maxX + pad, b.maxY + pad)) if (j > i) pairs.push([i, j]);
+    for (const j of ix.search(b.minX - pad, b.minY - pad, b.maxX + pad, b.maxY + pad))
+      if (j > i) pairs.push([i, j]);
   });
   return pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 }
 
 /** Step 3b: duplicates (IoU) and nested same-kind polygons (treated as holes of the container). */
-export function removeDuplicatesAndNested(feats: PFeat[], target: Target, p: CleanParams, rep: Report): PFeat[] {
+export function removeDuplicatesAndNested(
+  feats: PFeat[],
+  target: Target,
+  p: CleanParams,
+  rep: Report,
+): PFeat[] {
   const removed = new Set<number>();
   for (const [i, j] of candidatePairs(feats, 0)) {
     if (removed.has(i) || removed.has(j)) continue;
@@ -141,14 +214,34 @@ export function removeDuplicatesAndNested(feats: PFeat[], target: Target, p: Cle
     const iou = inter / (aa + ab - inter);
     if (iou > p.duplicateIoU) {
       removed.add(j);
-      rep.add({ type: 'duplicateRemoved', target, src: b.src, before: ab, after: 0, delta: -ab, unit: 'm2', at: interiorPoint(b.geom), detail: { otherSrc: a.src, iou: Math.round(iou * 1000) / 1000 } });
+      rep.add({
+        type: 'duplicateRemoved',
+        target,
+        src: b.src,
+        before: ab,
+        after: 0,
+        delta: -ab,
+        unit: 'm2',
+        at: interiorPoint(b.geom),
+        detail: { otherSrc: a.src, iou: Math.round(iou * 1000) / 1000 },
+      });
       continue;
     }
     const [big, small, aSmall] = aa >= ab ? [a, b, ab] : [b, a, aa];
     if (inter >= (1 - p.containTol) * aSmall) {
       const before = mpArea(big.geom);
       big.geom = difference(big.geom, small.geom);
-      rep.add({ type: 'nestedAsHole', target, src: big.src, before, after: mpArea(big.geom), delta: mpArea(big.geom) - before, unit: 'm2', at: interiorPoint(small.geom), detail: { otherSrc: small.src } });
+      rep.add({
+        type: 'nestedAsHole',
+        target,
+        src: big.src,
+        before,
+        after: mpArea(big.geom),
+        delta: mpArea(big.geom) - before,
+        unit: 'm2',
+        at: interiorPoint(small.geom),
+        detail: { otherSrc: small.src },
+      });
       dropSmallParts(big, target, p, rep);
     }
   }
@@ -173,7 +266,17 @@ export function resolveLotOverlaps(feats: PFeat[], p: CleanParams, rep: Report):
     const loser = winner === a ? b : a;
     const before = mpArea(loser.geom);
     loser.geom = difference(loser.geom, piece);
-    rep.add({ type: 'lotOverlapResolved', target: 'lot', src: loser.src, before, after: mpArea(loser.geom), delta: mpArea(loser.geom) - before, unit: 'm2', at: interiorPoint(piece), detail: { otherSrc: winner.src, rule: p.lotOverlapRule } });
+    rep.add({
+      type: 'lotOverlapResolved',
+      target: 'lot',
+      src: loser.src,
+      before,
+      after: mpArea(loser.geom),
+      delta: mpArea(loser.geom) - before,
+      unit: 'm2',
+      at: interiorPoint(piece),
+      detail: { otherSrc: winner.src, rule: p.lotOverlapRule },
+    });
     dropSmallParts(loser, 'lot', p, rep);
   }
   return pruneTiny(feats, 'lot', p, rep);
@@ -195,7 +298,15 @@ export function resolveBuildingOverlaps(feats: PFeat[], p: CleanParams, rep: Rep
     const piece = intersection(a.geom, b.geom);
     const pa = mpArea(piece);
     if (pa < OVERLAP_EPS) {
-      if (distance(a.geom, b.geom) <= TOUCH_EPS) rep.add({ type: 'buildingsTouching', target: 'building', src: a.src, unit: '', at: null, detail: { otherSrc: b.src } });
+      if (distance(a.geom, b.geom) <= TOUCH_EPS)
+        rep.add({
+          type: 'buildingsTouching',
+          target: 'building',
+          src: a.src,
+          unit: '',
+          at: null,
+          detail: { otherSrc: b.src },
+        });
       continue;
     }
     if (p.buildingOverlapRule === 'merge') {
@@ -203,15 +314,40 @@ export function resolveBuildingOverlaps(feats: PFeat[], p: CleanParams, rep: Rep
       a.geom = union2(a.geom, b.geom);
       b.geom = [];
       alias.set(j, i);
-      rep.add({ type: 'buildingOverlapMerged', target: 'building', src: a.src, before, after: mpArea(a.geom), delta: mpArea(a.geom) - before, unit: 'm2', at: interiorPoint(piece), detail: { otherSrc: b.src } });
+      rep.add({
+        type: 'buildingOverlapMerged',
+        target: 'building',
+        src: a.src,
+        before,
+        after: mpArea(a.geom),
+        delta: mpArea(a.geom) - before,
+        unit: 'm2',
+        at: interiorPoint(piece),
+        detail: { otherSrc: b.src },
+      });
     } else {
       const [big, small] = mpArea(a.geom) >= mpArea(b.geom) ? [a, b] : [b, a];
       const before = mpArea(small.geom);
       small.geom = difference(small.geom, piece);
-      rep.add({ type: 'buildingOverlapTrimmed', target: 'building', src: small.src, before, after: mpArea(small.geom), delta: mpArea(small.geom) - before, unit: 'm2', at: interiorPoint(piece), detail: { otherSrc: big.src } });
+      rep.add({
+        type: 'buildingOverlapTrimmed',
+        target: 'building',
+        src: small.src,
+        before,
+        after: mpArea(small.geom),
+        delta: mpArea(small.geom) - before,
+        unit: 'm2',
+        at: interiorPoint(piece),
+        detail: { otherSrc: big.src },
+      });
       dropSmallParts(small, 'building', p, rep);
     }
   }
   // merged-away buildings have empty geometry and were already reported as merged
-  return pruneTiny(feats.filter((f) => f.geom.length > 0), 'building', p, rep);
+  return pruneTiny(
+    feats.filter((f) => f.geom.length > 0),
+    'building',
+    p,
+    rep,
+  );
 }

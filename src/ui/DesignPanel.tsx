@@ -18,6 +18,7 @@ import {
   setDesignParams,
 } from '../store/design';
 import { downloadText } from './download';
+import { InfoButton } from './Info';
 
 const v = (x: number | null | undefined, d = 3) => (x === null || x === undefined ? '—' : fmt(x, d));
 const dv = (a: number | null | undefined, b: number | null | undefined, d = 3) =>
@@ -109,7 +110,7 @@ export function DesignPanel({ r }: { r: CleanResult }) {
     <>
       <section class="card design" aria-labelledby="design-title">
         <h2 class="h3" id="design-title">
-          {t('design.title')}
+          {t('design.title')} <InfoButton topic="design" />
         </h2>
         <label class="param">
           <span>{t('entity.island')}</span>

@@ -2,7 +2,12 @@
 // Σl_e = 400 m) → 4 islands of 2,500 m²; 4 lots; 1 building of 10 × 20 = 200 m² in the SW lot.
 import { describe, expect, it } from 'vitest';
 import { clean } from '../../src/clean/pipeline';
-import { computeIndicators, DEFAULT_HEIGHT_SETTINGS, levelsOf, type HeightSettings } from '../../src/indicators/compute';
+import {
+  computeIndicators,
+  DEFAULT_HEIGHT_SETTINGS,
+  levelsOf,
+  type HeightSettings,
+} from '../../src/indicators/compute';
 import { rawOf, rect } from '../fixtures/rawBuilder';
 import type { Pt } from '../../src/dxf/types';
 
@@ -32,13 +37,24 @@ describe('height → levels', () => {
   });
   it('levels mode implies height = levels × floorToFloor; unset uses the default', () => {
     expect(levelsOf({ mode: 'levels', value: 4 }, S)).toMatchObject({ levels: 4, height: 12, set: true });
-    expect(levelsOf(undefined, { ...S, defaultLevels: 2 })).toMatchObject({ levels: 2, height: 6, set: false });
+    expect(levelsOf(undefined, { ...S, defaultLevels: 2 })).toMatchObject({
+      levels: 2,
+      height: 6,
+      set: false,
+    });
   });
 });
 
 describe('indicators on the 100 × 100 m fixture', () => {
-  const lots = [[rect(0, 0, 50, 50)], [rect(50, 0, 100, 50)], [rect(0, 50, 50, 100)], [rect(50, 50, 100, 100)]];
-  const r = clean(rawOf({ external: rect(0, 0, 100, 100), internal: CROSS, lots, buildings: [[rect(10, 10, 20, 30)]] }));
+  const lots = [
+    [rect(0, 0, 50, 50)],
+    [rect(50, 0, 100, 50)],
+    [rect(0, 50, 50, 100)],
+    [rect(50, 50, 100, 100)],
+  ];
+  const r = clean(
+    rawOf({ external: rect(0, 0, 100, 100), internal: CROSS, lots, buildings: [[rect(10, 10, 20, 30)]] }),
+  );
   const b = r.buildings[0]!;
   const ind = computeIndicators(r, { [b.id]: { mode: 'height', value: 9 } }, S);
 
@@ -83,14 +99,26 @@ describe('indicators on the 100 × 100 m fixture', () => {
   });
 
   it('island tare with smaller lots: T = 1 − 1,600/2,500 = 0.36', () => {
-    const small = [[rect(5, 5, 45, 45)], [rect(55, 5, 95, 45)], [rect(5, 55, 45, 95)], [rect(55, 55, 95, 95)]];
+    const small = [
+      [rect(5, 5, 45, 45)],
+      [rect(55, 5, 95, 45)],
+      [rect(5, 55, 45, 95)],
+      [rect(55, 55, 95, 95)],
+    ];
     const r2 = clean(rawOf({ external: rect(0, 0, 100, 100), internal: CROSS, lots: small }));
     const ind2 = computeIndicators(r2, {}, S);
     for (const i of ind2.islands.values()) expect(i.T).toBeCloseTo(0.36, 9);
   });
 
   it('a building without a lot counts for the island and the fabric only', () => {
-    const r3 = clean(rawOf({ external: rect(0, 0, 100, 100), internal: CROSS, lots: [[rect(0, 0, 10, 10)]], buildings: [[rect(30, 30, 40, 40)]] }));
+    const r3 = clean(
+      rawOf({
+        external: rect(0, 0, 100, 100),
+        internal: CROSS,
+        lots: [[rect(0, 0, 10, 10)]],
+        buildings: [[rect(30, 30, 40, 40)]],
+      }),
+    );
     const ind3 = computeIndicators(r3, {}, S);
     const bb = r3.buildings[0]!;
     expect(bb.lotId).toBeNull();

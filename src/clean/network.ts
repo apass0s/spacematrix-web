@@ -1,6 +1,18 @@
 // Network cleaning (PROMPT §4 step 6) and fabric outline.
 import type { DxfLine, Pt } from '../dxf/types';
-import { lineLen, makeValid, mpArea, nodeLines, orient, polygonize, simplifyLine, snapPt, unionAll, type MPoly, type Poly } from '../geom/jsts';
+import {
+  lineLen,
+  makeValid,
+  mpArea,
+  nodeLines,
+  orient,
+  polygonize,
+  simplifyLine,
+  snapPt,
+  unionAll,
+  type MPoly,
+  type Poly,
+} from '../geom/jsts';
 import { distToSegment, pointInRing } from '../geom/ring';
 import type { NetEdge } from '../model/types';
 import type { CleanParams } from './params';
@@ -75,12 +87,34 @@ function buildFabric(ext: DxfLine[], p: CleanParams, rep: Report): MPoly {
   const open: Pt[][] = [];
   for (const l of ext) {
     let pts = cleanLine(l.pts);
-    const repeats = pts.length > 3 && pts[0]![0] === pts[pts.length - 1]![0] && pts[0]![1] === pts[pts.length - 1]![1];
+    const repeats =
+      pts.length > 3 && pts[0]![0] === pts[pts.length - 1]![0] && pts[0]![1] === pts[pts.length - 1]![1];
     if (repeats) pts = pts.slice(0, -1);
     const gap = repeats ? 0 : pts.length > 2 ? dist(pts[0]!, pts[pts.length - 1]!) : Infinity;
     if (l.closed || gap <= p.snapTol) {
-      if (l.closedImplicitly || (!l.closed && gap === 0)) rep.add({ type: 'ringClosed', target: 'fabric', src: null, before: 0, after: 0, delta: 0, unit: 'm', at: pts[0]!, detail: { implicit: 1 } });
-      else if (!l.closed) rep.add({ type: 'ringClosed', target: 'fabric', src: null, before: gap, after: 0, delta: -gap, unit: 'm', at: pts[0]! });
+      if (l.closedImplicitly || (!l.closed && gap === 0))
+        rep.add({
+          type: 'ringClosed',
+          target: 'fabric',
+          src: null,
+          before: 0,
+          after: 0,
+          delta: 0,
+          unit: 'm',
+          at: pts[0]!,
+          detail: { implicit: 1 },
+        });
+      else if (!l.closed)
+        rep.add({
+          type: 'ringClosed',
+          target: 'fabric',
+          src: null,
+          before: gap,
+          after: 0,
+          delta: -gap,
+          unit: 'm',
+          at: pts[0]!,
+        });
       polys.push(...makeValid(orient([pts]) as Poly));
     } else open.push(pts);
   }
@@ -92,7 +126,16 @@ function buildFabric(ext: DxfLine[], p: CleanParams, rep: Report): MPoly {
   let fabric = unionAll(polys.map((q) => [q]));
   if (fabric.length > 1) {
     fabric.sort((a, b) => mpArea([b]) - mpArea([a]));
-    rep.add({ type: 'externalMultipart', target: 'fabric', src: null, before: fabric.length, after: 1, delta: 1 - fabric.length, unit: 'n', at: fabric[1]![0]![0]! });
+    rep.add({
+      type: 'externalMultipart',
+      target: 'fabric',
+      src: null,
+      before: fabric.length,
+      after: 1,
+      delta: 1 - fabric.length,
+      unit: 'n',
+      at: fabric[1]![0]![0]!,
+    });
     fabric = [fabric[0]!];
   }
   // holes in the outline are not meaningful for a fabric: keep the exterior ring only
@@ -106,7 +149,13 @@ function buildFabric(ext: DxfLine[], p: CleanParams, rep: Report): MPoly {
  * added past the target so noding always creates the node; stubs are pruned later as dangles.
  * Endpoints that already cross the network within maxDangle are overshoots and are left to the pruning.
  */
-function extendUndershoots(lines: Pt[][], fixed: Pt[][], p: CleanParams, rep: Report, target: 'network' | 'fabric') {
+function extendUndershoots(
+  lines: Pt[][],
+  fixed: Pt[][],
+  p: CleanParams,
+  rep: Report,
+  target: 'network' | 'fabric',
+) {
   const stubTips = new Set<string>();
   const out = lines.map((l) => l.slice());
   for (let k = 0; k < out.length; k++) {
@@ -176,7 +225,17 @@ function extendUndershoots(lines: Pt[][], fixed: Pt[][], p: CleanParams, rep: Re
       }
       if (end) pts.push(...add);
       else pts.unshift(...add.reverse());
-      rep.add({ type: 'gapClosed', target, src: k, before: d, after: 0, delta: bd, unit: 'm', at: P, detail: { end: end ? 'end' : 'start' } });
+      rep.add({
+        type: 'gapClosed',
+        target,
+        src: k,
+        before: d,
+        after: 0,
+        delta: bd,
+        unit: 'm',
+        at: P,
+        detail: { end: end ? 'end' : 'start' },
+      });
     }
   }
   return { lines: out, stubTips };
@@ -227,7 +286,17 @@ function pruneDangles(edges: GEdge[], p: CleanParams, rep: Report, stubTips: Set
       if (L < p.maxDangle) {
         path.forEach((e) => (e.alive = false));
         changed = true;
-        if (!stubTips.has(n)) rep.add({ type: 'shortDangleRemoved', target: 'network', src: null, before: L, after: 0, delta: -L, unit: 'm', at: n.split(',').map(Number) as Pt });
+        if (!stubTips.has(n))
+          rep.add({
+            type: 'shortDangleRemoved',
+            target: 'network',
+            src: null,
+            before: L,
+            after: 0,
+            delta: -L,
+            unit: 'm',
+            at: n.split(',').map(Number) as Pt,
+          });
       }
     }
   }
@@ -239,12 +308,26 @@ function pruneDangles(edges: GEdge[], p: CleanParams, rep: Report, stubTips: Set
     if (path.some((e) => dangles.has(e))) continue;
     path.forEach((e) => dangles.add(e));
     const L = path.reduce((s, e) => s + e.len, 0);
-    rep.add({ type: 'longDangleKept', target: 'network', src: null, before: L, after: L, delta: 0, unit: 'm', at: n.split(',').map(Number) as Pt });
+    rep.add({
+      type: 'longDangleKept',
+      target: 'network',
+      src: null,
+      before: L,
+      after: L,
+      delta: 0,
+      unit: 'm',
+      at: n.split(',').map(Number) as Pt,
+    });
   }
   return dangles;
 }
 
-export function cleanNetwork(external: DxfLine[], internal: DxfLine[], p: CleanParams, rep: Report): NetworkResult {
+export function cleanNetwork(
+  external: DxfLine[],
+  internal: DxfLine[],
+  p: CleanParams,
+  rep: Report,
+): NetworkResult {
   const fabric = buildFabric(external, p, rep);
   if (!fabric.length) return { fabric, fabricRing: [], edges: [], lInternal: 0, lExternal: 0 };
   const ring = fabric[0]![0]!;
@@ -255,11 +338,18 @@ export function cleanNetwork(external: DxfLine[], internal: DxfLine[], p: CleanP
     if (l.closed && pts.length > 2) pts = [...pts, pts[0]!];
     return pts.length >= 2 ? simplifyLine(pts, p.simplifyTol) : pts;
   });
-  const { lines: extended, stubTips } = extendUndershoots(lines.filter((l) => l.length >= 2), [ringLine], p, rep, 'network');
+  const { lines: extended, stubTips } = extendUndershoots(
+    lines.filter((l) => l.length >= 2),
+    [ringLine],
+    p,
+    rep,
+    'network',
+  );
 
   const noded = nodeLines([...extended, ringLine]);
   const onRing = (q: Pt) => {
-    for (let i = 0; i < ring.length; i++) if (distToSegment(q[0], q[1], ring[i]!, ring[(i + 1) % ring.length]!) < ON_EPS) return true;
+    for (let i = 0; i < ring.length; i++)
+      if (distToSegment(q[0], q[1], ring[i]!, ring[(i + 1) % ring.length]!) < ON_EPS) return true;
     return false;
   };
   const midpoint = (pts: Pt[]): Pt => {
@@ -269,7 +359,10 @@ export function cleanNetwork(external: DxfLine[], internal: DxfLine[], p: CleanP
       const s = dist(pts[i - 1]!, pts[i]!);
       if (acc + s >= half) {
         const t = s ? (half - acc) / s : 0;
-        return [pts[i - 1]![0] + t * (pts[i]![0] - pts[i - 1]![0]), pts[i - 1]![1] + t * (pts[i]![1] - pts[i - 1]![1])];
+        return [
+          pts[i - 1]![0] + t * (pts[i]![0] - pts[i - 1]![0]),
+          pts[i - 1]![1] + t * (pts[i]![1] - pts[i - 1]![1]),
+        ];
       }
       acc += s;
     }
@@ -286,14 +379,28 @@ export function cleanNetwork(external: DxfLine[], internal: DxfLine[], p: CleanP
     if (!inside) {
       // outside the fabric: clipped (short ones are overshoots past the outline)
       const tip = [pts[0]!, pts[pts.length - 1]!].find((q) => stubTips.has(key(q)));
-      if (!tip) rep.add({ type: len < p.maxDangle ? 'shortDangleRemoved' : 'networkClipped', target: 'network', src: null, before: len, after: 0, delta: -len, unit: 'm', at: m });
+      if (!tip)
+        rep.add({
+          type: len < p.maxDangle ? 'shortDangleRemoved' : 'networkClipped',
+          target: 'network',
+          src: null,
+          before: len,
+          after: 0,
+          delta: -len,
+          unit: 'm',
+          at: m,
+        });
       continue;
     }
     edges.push({ pts, a: key(pts[0]!), b: key(pts[pts.length - 1]!), len, external, alive: true });
   }
   const dangles = pruneDangles(edges, p, rep, stubTips);
   const kept = edges.filter((e) => e.alive);
-  const out: NetEdge[] = kept.map((e) => ({ pts: e.pts, length: e.len, kind: e.external ? 'external' : dangles.has(e) ? 'dangle' : 'internal' }));
+  const out: NetEdge[] = kept.map((e) => ({
+    pts: e.pts,
+    length: e.len,
+    kind: e.external ? 'external' : dangles.has(e) ? 'dangle' : 'internal',
+  }));
   const lInternal = out.filter((e) => e.kind !== 'external').reduce((s, e) => s + e.length, 0);
   const lExternal = lineLen(ringLine);
   return { fabric, fabricRing: ring, edges: out, lInternal, lExternal };

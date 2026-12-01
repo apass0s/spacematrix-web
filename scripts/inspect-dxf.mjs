@@ -40,7 +40,10 @@ function header(sec) {
   const h = {};
   let key = null;
   for (const [c, v] of sec ?? []) {
-    if (c === 9) { key = v; h[key] = []; } else if (key) h[key].push(v);
+    if (c === 9) {
+      key = v;
+      h[key] = [];
+    } else if (key) h[key].push(v);
   }
   return h;
 }
@@ -50,7 +53,10 @@ function entities(sec) {
   const out = [];
   let cur = null;
   for (const p of sec ?? []) {
-    if (p[0] === 0) { cur = { type: p[1], codes: [] }; out.push(cur); } else cur?.codes.push(p);
+    if (p[0] === 0) {
+      cur = { type: p[1], codes: [] };
+      out.push(cur);
+    } else cur?.codes.push(p);
   }
   return out;
 }
@@ -78,7 +84,11 @@ function hatchPaths(e) {
   let edgePaths = 0;
   let pattern = '';
   let i = cs.findIndex(([c]) => c === 91);
-  for (const [c, v] of cs) if (c === 2) { pattern = v; break; }
+  for (const [c, v] of cs)
+    if (c === 2) {
+      pattern = v;
+      break;
+    }
   if (i < 0) return { paths, edgePaths, pattern };
   const nPaths = +cs[i][1];
   i++;
@@ -88,13 +98,22 @@ function hatchPaths(e) {
     i++;
     if (flags & 2) {
       let hasBulge = false;
-      while (cs[i][0] !== 93) { if (cs[i][0] === 72) hasBulge = cs[i][1] !== '0'; i++; }
-      const n = +cs[i][1]; i++;
+      while (cs[i][0] !== 93) {
+        if (cs[i][0] === 72) hasBulge = cs[i][1] !== '0';
+        i++;
+      }
+      const n = +cs[i][1];
+      i++;
       const v = [];
       for (let k = 0; k < n; k++) {
-        const x = +cs[i][1]; const y = +cs[i + 1][1]; i += 2;
+        const x = +cs[i][1];
+        const y = +cs[i + 1][1];
+        i += 2;
         let b = 0;
-        if (hasBulge && cs[i]?.[0] === 42) { b = +cs[i][1]; i++; }
+        if (hasBulge && cs[i]?.[0] === 42) {
+          b = +cs[i][1];
+          i++;
+        }
         v.push({ x, y, b });
       }
       paths.push({ v, flags });
@@ -119,11 +138,13 @@ function bulgeArc(a, b, bulge) {
 
 /** Signed area and perimeter of a ring (closed implicitly). */
 function ringMetrics(v, closed = true) {
-  let a = 0, len = 0;
+  let a = 0,
+    len = 0;
   const n = v.length;
   const m = closed ? n : n - 1;
   for (let i = 0; i < m; i++) {
-    const p = v[i], q = v[(i + 1) % n];
+    const p = v[i],
+      q = v[(i + 1) % n];
     a += p.x * q.y - q.x * p.y;
     const arc = bulgeArc(p, q, p.b);
     len += arc.len;
@@ -140,18 +161,26 @@ function check(label, got, expected, tol) {
   console.log(`   ${ok ? 'PASS' : 'FAIL'}  ${label}: ${fmt(got)} (expected ${fmt(expected)} ± ${tol})`);
 }
 
-const files = readdirSync(dir).filter((f) => f.toLowerCase().endsWith('.dxf')).sort();
+const files = readdirSync(dir)
+  .filter((f) => f.toLowerCase().endsWith('.dxf'))
+  .sort();
 const results = {};
 for (const f of files) {
   const pairs = readPairs(join(dir, f));
   const s = sections(pairs);
   const h = header(s.HEADER);
   const ents = entities(s.ENTITIES);
-  const types = {}, layers = {};
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const types = {},
+    layers = {};
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
   const polys = [];
   const lines = [];
-  let bulges = 0, edgePaths = 0, multiPath = 0;
+  let bulges = 0,
+    edgePaths = 0,
+    multiPath = 0;
   const patterns = {};
   for (const e of ents) {
     if (e.type === 'ENDSEC') continue;
@@ -166,45 +195,87 @@ for (const f of files) {
       // outer ring = largest |area|; holes = others (containment checked in the app)
       const rings = hp.paths.map((p) => ({ ...ringMetrics(p.v), v: p.v }));
       rings.sort((a, b) => Math.abs(b.area) - Math.abs(a.area));
-      if (rings.length) polys.push(Math.abs(rings[0].area) - rings.slice(1).reduce((s, r) => s + Math.abs(r.area), 0));
+      if (rings.length)
+        polys.push(Math.abs(rings[0].area) - rings.slice(1).reduce((s, r) => s + Math.abs(r.area), 0));
       verts = hp.paths.flatMap((p) => p.v);
     } else if (e.type === 'LWPOLYLINE') {
       const { v, closed } = lwpoly(e);
-      const first = v[0], last = v[v.length - 1];
+      const first = v[0],
+        last = v[v.length - 1];
       const firstEqLast = Math.hypot(first.x - last.x, first.y - last.y) < 1e-6;
       lines.push({ v, closed, firstEqLast, ...ringMetrics(v, closed) });
       verts = v;
     }
     for (const p of verts) {
       if (p.b) bulges++;
-      minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
-      maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y);
+      minX = Math.min(minX, p.x);
+      minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x);
+      maxY = Math.max(maxY, p.y);
     }
   }
   results[f] = { polys, lines };
   console.log(`\n== ${f}`);
   console.log(`   version=${h.$ACADVER?.[0]}  $INSUNITS=${h.$INSUNITS?.[0] ?? '(missing)'}`);
   console.log(`   entities=${JSON.stringify(types)}  layers=${JSON.stringify(layers)}`);
-  if (Object.keys(patterns).length) console.log(`   hatch patterns=${JSON.stringify(patterns)}  multi-path hatches=${multiPath}  edge paths=${edgePaths}`);
+  if (Object.keys(patterns).length)
+    console.log(
+      `   hatch patterns=${JSON.stringify(patterns)}  multi-path hatches=${multiPath}  edge paths=${edgePaths}`,
+    );
   console.log(`   bulged vertices=${bulges}`);
-  console.log(`   bbox X ${fmt(minX, 2)} – ${fmt(maxX, 2)}   Y ${fmt(minY, 2)} – ${fmt(maxY, 2)}   (${fmt(maxX - minX)} × ${fmt(maxY - minY)} m)`);
+  console.log(
+    `   bbox X ${fmt(minX, 2)} – ${fmt(maxX, 2)}   Y ${fmt(minY, 2)} – ${fmt(maxY, 2)}   (${fmt(maxX - minX)} × ${fmt(maxY - minY)} m)`,
+  );
   const looksUTM = minX > 1e5 && minY > 1e6;
-  if (looksUTM && h.$INSUNITS?.[0] !== '6') console.log(`   WARNING: coordinates look like UTM metres but $INSUNITS=${h.$INSUNITS?.[0]} (1=inches). Treat as metres.`);
+  if (looksUTM && h.$INSUNITS?.[0] !== '6')
+    console.log(
+      `   WARNING: coordinates look like UTM metres but $INSUNITS=${h.$INSUNITS?.[0]} (1=inches). Treat as metres.`,
+    );
   if (lines.length) {
-    lines.forEach((l, k) => { if (!l.closed && l.firstEqLast) console.log(`   line ${k}: not flagged closed but first vertex == last (n=${l.v.length})`); });
+    lines.forEach((l, k) => {
+      if (!l.closed && l.firstEqLast)
+        console.log(`   line ${k}: not flagged closed but first vertex == last (n=${l.v.length})`);
+    });
   }
 }
 
 console.log('\n== Checks against PROMPT.md §1');
-const B = results['edificacoes.dxf'], L = results['lotes.dxf'], E = results['externas.dxf'], I = results['internas.dxf'];
-if (B) { check('buildings count', B.polys.length, 354, 0); check('total footprint m²', B.polys.reduce((a, b) => a + b, 0), 42378, 5); }
-if (L) { check('lots count', L.polys.length, 296, 0); check('total lot area m²', L.polys.reduce((a, b) => a + b, 0), 209843, 5); }
+const B = results['edificacoes.dxf'],
+  L = results['lotes.dxf'],
+  E = results['externas.dxf'],
+  I = results['internas.dxf'];
+if (B) {
+  check('buildings count', B.polys.length, 354, 0);
+  check(
+    'total footprint m²',
+    B.polys.reduce((a, b) => a + b, 0),
+    42378,
+    5,
+  );
+}
+if (L) {
+  check('lots count', L.polys.length, 296, 0);
+  check(
+    'total lot area m²',
+    L.polys.reduce((a, b) => a + b, 0),
+    209843,
+    5,
+  );
+}
 if (E) {
   const r = ringMetrics(E.lines[0].v, true);
   check('external vertices', E.lines[0].v.length, 73, 0);
   check('external area m²', Math.abs(r.area), 325979, 1);
   check('external perimeter m', r.length, 3321, 1);
 }
-if (I) { check('internal lines', I.lines.length, 17, 0); check('internal length m', I.lines.reduce((a, l) => a + l.length, 0), 3809, 1); }
+if (I) {
+  check('internal lines', I.lines.length, 17, 0);
+  check(
+    'internal length m',
+    I.lines.reduce((a, l) => a + l.length, 0),
+    3809,
+    1,
+  );
+}
 console.log(`\n${checks.filter(Boolean).length}/${checks.length} checks passed.`);
 process.exitCode = checks.every(Boolean) ? 0 : 1;
