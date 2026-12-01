@@ -82,6 +82,7 @@ npm i
 npm run dev          # http://localhost:5173
 npm test             # unit tests (Vitest)
 npm run e2e          # end-to-end tests (Playwright; put data in ./dados for the real-data tests)
+npm run e2e:live     # checks the published site (needs ./dados)
 npm run lint
 npm run build        # builds dist/
 ```

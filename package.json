@@ -14,7 +14,8 @@
     "format": "prettier --write .",
     "inspect": "node scripts/inspect-dxf.mjs dados",
     "e2e": "playwright test",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "e2e:live": "playwright test --config playwright.live.config.ts"
   },
   "dependencies": {
     "@preact/signals": "^2.11.4",

@@ -82,6 +82,7 @@ npm i
 npm run dev          # http://localhost:5173
 npm test             # testes unitários (Vitest)
 npm run e2e          # testes de ponta a ponta (Playwright; use ./dados para os testes com dados reais)
+npm run e2e:live     # verifica o site publicado (precisa de ./dados)
 npm run lint
 npm run build        # gera dist/
 ```
