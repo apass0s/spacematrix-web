@@ -1,39 +1,48 @@
-// Design tool state (PROMPT §8): parameters, proposals (several per island), active proposal per island.
+// Design tool state (PROMPT §8): settings being edited (island + specific lots), proposals (several per
+// island, each with its own settings), active proposal per island.
 import { signal } from '@preact/signals';
-import { DEFAULT_DESIGN, type DesignParams, type Slicing } from '../design/params';
+import { DEFAULT_DESIGN, forLots, type DesignParams, type LotSettings } from '../design/params';
 import type { Proposal } from '../design/scenario';
 import { translate, lang } from '../i18n';
 import { pipeline } from '../worker/client';
 import { busy, errorMsg, scenario } from './app';
 
 export const designParams = signal<DesignParams>({ ...DEFAULT_DESIGN });
-/** GSI_min follows 0.1 × GSI_max until the user edits it. */
-export const gsiMinAuto = signal(true);
 export const proposals = signal<Proposal[]>([]);
 /** islandId → proposalId shown in the proposal scenario (missing = existing). */
 export const activeProposals = signal<Record<string, string>>({});
 /** EPSG code written in the GeoJSON export. */
 export const exportEpsg = signal(31984);
 
-/** Per-lot slicing override: set, or remove with null (the lot follows the island again). */
-export function setLotSlicing(lotId: string, s: Slicing | null) {
-  const m = { ...designParams.value.lotSlicing };
-  if (s) m[lotId] = s;
-  else delete m[lotId];
-  designParams.value = { ...designParams.value, lotSlicing: m };
+export function setDesignParams(p: Partial<DesignParams>) {
+  designParams.value = { ...designParams.value, ...p };
 }
 
-export function setDesignParams(p: Partial<DesignParams>) {
-  const next = { ...designParams.value, ...p };
-  if (gsiMinAuto.value) next.gsiMin = Math.round(next.gsiMax * 0.1 * 1000) / 1000;
-  designParams.value = next;
+/** Specific settings of a lot: set, or remove with null (the lot follows the island again). */
+export function setLotSettings(lotId: string, s: LotSettings | null) {
+  const lots = { ...designParams.value.lots };
+  if (s) lots[lotId] = s;
+  else delete lots[lotId];
+  designParams.value = { ...designParams.value, lots };
+}
+
+/**
+ * Load a proposal's settings into the panel: its island settings, and its lot settings in place of
+ * the panel's settings for the lots of that island (lots of other islands are kept).
+ */
+export function loadProposalParams(p: Proposal, islandLotIds: Iterable<string>) {
+  const lots = { ...designParams.value.lots };
+  for (const id of islandLotIds) delete lots[id];
+  designParams.value = { ...p.params, slicing: { ...p.params.slicing }, lots: { ...lots, ...p.params.lots } };
 }
 
 /** Generate a new proposal for the island, or (with `replaceId`) update that proposal in place. */
-export async function generateProposal(islandId: string, replaceId?: string) {
+export async function generateProposal(islandId: string, islandLotIds: string[], replaceId?: string) {
   busy.value = 'design.running';
   try {
-    const r = await pipeline().design(islandId, designParams.value);
+    // the proposal keeps only the specific settings of its own lots
+    const params = forLots(designParams.value, islandLotIds);
+    const r = await pipeline().design(islandId, params);
     if (!r.ok) {
       errorMsg.value = r.error;
       return;
@@ -43,7 +52,7 @@ export async function generateProposal(islandId: string, replaceId?: string) {
         x.id === replaceId
           ? {
               ...x,
-              params: { ...designParams.value },
+              params,
               buildings: r.data,
               createdAt: new Date().toISOString(),
             }
@@ -58,7 +67,7 @@ export async function generateProposal(islandId: string, replaceId?: string) {
       id: `${islandId}-${Date.now().toString(36)}`,
       name: translate(lang.value, 'design.proposalN', { island: islandId, n }),
       islandId,
-      params: { ...designParams.value },
+      params,
       buildings: r.data,
       createdAt: new Date().toISOString(),
     };

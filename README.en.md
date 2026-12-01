@@ -14,7 +14,7 @@ In-browser analysis of urban fabric density with the **Spacematrix** method (Ber
 2. **Correction report:** check what was fixed (list, "Problems" map layer, JSON/CSV). If needed, change the tolerances and rerun. Click **Accept and analyse**.
 3. **Heights:** select buildings (click, Shift/Ctrl+click, box, lasso, "all in lot/island", "no height") and enter the **height (m)** or the **number of levels**. Undo/redo with Ctrl+Z / Ctrl+Y. A CSV `id, cx, cy, altura, pavimentos` can be imported/exported.
 4. **Maps and Spacemate:** choose the indicator (FSI | GSI), the aggregation (lot | island) and the view (2D, 3D, 2D + 3D, Spacemate). Selecting a lot highlights lot → island → fabric in the Spacemate. k-means clustering (exploratory) can colour the Spacemate and the maps.
-5. **Proposal:** in the "Proposal" scenario, choose an island, set GSI_max, L_max, FSI_max (and optionally randomisation, a front setback or a courtyard block) and generate proposals. Compare with the existing state and export as DXF or GeoJSON.
+5. **Proposal:** in the "Proposal" scenario, choose an island, set the general island settings (GSI_max, FSI_max, L_max, minimum front setback and slicing into blocks) and, when a lot needs to differ from the others, specific settings for it (actual GSI, FSI and L, setback and slicing); generate one or more proposals. Compare with the existing state and export as DXF or GeoJSON.
 6. **Project:** save in the browser or download a `.json` file (parsed geometry, parameters, heights, proposals).
 
 The **ⓘ** buttons explain every indicator and feature, with the book's page numbers.

@@ -1,6 +1,7 @@
 // Slicing controls (design tool): island setting and per-lot override.
 import { fmt, t } from '../i18n';
 import type { Slicing } from '../design/params';
+import { NumberField } from './NumberField';
 
 export function SlicingFields({
   value,
@@ -11,10 +12,6 @@ export function SlicingFields({
   onChange: (s: Slicing) => void;
   idPrefix: string;
 }) {
-  const num = (s: string, d: number) => {
-    const x = parseFloat(s.replace(',', '.'));
-    return Number.isFinite(x) ? x : d;
-  };
   return (
     <div class="slicing">
       <label class="inline small">
@@ -30,19 +27,13 @@ export function SlicingFields({
           <label class="param" for={`${idPrefix}-area`}>
             <span>{t('slicing.maxArea')}</span>
             <span class="inline">
-              <input
+              <NumberField
                 id={`${idPrefix}-area`}
                 class="num-in"
-                type="number"
                 min={10}
                 step={10}
                 value={value.maxArea}
-                onInput={(e) =>
-                  onChange({
-                    ...value,
-                    maxArea: Math.max(10, num((e.currentTarget as HTMLInputElement).value, value.maxArea)),
-                  })
-                }
+                onChange={(v) => v !== null && onChange({ ...value, maxArea: v })}
               />
               <span class="unit">m²</span>
             </span>
@@ -50,19 +41,13 @@ export function SlicingFields({
           <label class="param" for={`${idPrefix}-gap`}>
             <span>{t('slicing.gap')}</span>
             <span class="inline">
-              <input
+              <NumberField
                 id={`${idPrefix}-gap`}
                 class="num-in"
-                type="number"
                 min={0}
                 step={0.5}
                 value={value.gap}
-                onInput={(e) =>
-                  onChange({
-                    ...value,
-                    gap: Math.max(0, num((e.currentTarget as HTMLInputElement).value, value.gap)),
-                  })
-                }
+                onChange={(v) => v !== null && onChange({ ...value, gap: v })}
               />
               <span class="unit">m</span>
             </span>

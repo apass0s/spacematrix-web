@@ -16,6 +16,7 @@ import {
   type MapView3,
 } from '../store/mapStyle';
 import { InfoButton } from './Info';
+import { NumberField } from './NumberField';
 
 function Seg<T extends string>({
   label,
@@ -120,22 +121,20 @@ export function MapStyleBar() {
             </label>
             <label class="inline small">
               min{' '}
-              <input
-                type="number"
-                step="0.05"
+              <NumberField
+                step={0.05}
                 value={Math.round(lo * 1000) / 1000}
                 disabled={!ud}
-                onInput={(e) => setLo(parseFloat((e.currentTarget as HTMLInputElement).value) || 0)}
+                onChange={(v) => v !== null && setLo(v)}
               />
             </label>
             <label class="inline small">
               max{' '}
-              <input
-                type="number"
-                step="0.05"
+              <NumberField
+                step={0.05}
                 value={Math.round(hi * 1000) / 1000}
                 disabled={!ud}
-                onInput={(e) => setHi(parseFloat((e.currentTarget as HTMLInputElement).value) || 0)}
+                onChange={(v) => v !== null && setHi(v)}
               />
             </label>
           </fieldset>

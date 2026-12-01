@@ -1,5 +1,5 @@
-// Design tool (PROMPT §8): generate one building per lot of an island from GSI_max, L_max, FSI_max.
-// Runs in the worker (uses JSTS buffers). Deterministic for a given seed (lot id = sub-seed).
+// Design tool (PROMPT §8): generate one building per lot of an island from the island settings
+// (GSI_max, L_max, FSI_max) or the lot's specific settings. Runs in the worker (uses JSTS buffers).
 import type { Pt } from '../dxf/types';
 import {
   bufferLines,
@@ -12,40 +12,18 @@ import {
   type MPoly,
 } from '../geom/jsts';
 import { distToSegment } from '../geom/ring';
-import { hashString, mulberry32 } from '../util/prng';
-import { slicingFor, type DesignParams, type Slicing } from './params';
+import { lotSetbackSlicing, planLot, type DesignParams, type LotPlan, type Slicing } from './params';
 
-export { DEFAULT_DESIGN, DEFAULT_SLICING, type DesignParams, type Slicing } from './params';
-
-export interface LotPlan {
-  /** Drawn GSI before adjustment. */
-  g0: number;
-  /** Levels. */
-  L: number;
-  /** Final GSI (FSI_max / L when it can be reached, else g0). */
-  g: number;
-  fsi: number;
-  limitedByLmax: boolean;
-}
-
-/** Steps 1–3 of §8 for one lot. */
-export function planLot(lotId: string, p: DesignParams): LotPlan {
-  const lo = p.gsiMinReachFsi
-    ? Math.min(p.gsiMax, Math.max(p.gsiMin, p.fsiMax / Math.max(1, p.lMax)))
-    : p.gsiMin;
-  let g0 = p.gsiMax;
-  if (p.randomize) {
-    const r = mulberry32(hashString(`${p.seed}:${lotId}`))();
-    g0 = lo + (p.gsiMax - lo) * r;
-  }
-  if (!(g0 > 0) || !(p.fsiMax > 0) || p.lMax < 1) return { g0, L: 0, g: 0, fsi: 0, limitedByLmax: false };
-  const L = Math.max(1, Math.min(p.lMax, Math.ceil(p.fsiMax / g0 - 1e-9)));
-  if (g0 * L >= p.fsiMax - 1e-12) {
-    const g = p.fsiMax / L;
-    return { g0, L, g, fsi: p.fsiMax, limitedByLmax: false };
-  }
-  return { g0, L, g: g0, fsi: g0 * L, limitedByLmax: true };
-}
+export {
+  DEFAULT_DESIGN,
+  DEFAULT_SLICING,
+  planIsland,
+  planLot,
+  type DesignParams,
+  type LotPlan,
+  type LotSettings,
+  type Slicing,
+} from './params';
 
 const inset = insetMitre;
 
@@ -263,16 +241,12 @@ export interface ProposalBuilding {
 /** Generate the proposal buildings for the lots of one island. */
 export function generate(lots: DesignLot[], p: DesignParams): ProposalBuilding[] {
   const out: ProposalBuilding[] = [];
-  const outlines = p.frontSetback > 0 ? blockOutlines(lots.map((l) => l.geom)) : undefined;
+  const anySetback = p.frontSetback > 0 || Object.values(p.lots).some((s) => s.frontSetback > 0);
+  const outlines = anySetback ? blockOutlines(lots.map((l) => l.geom)) : undefined;
   for (const lot of lots) {
     const plan = planLot(lot.id, p);
     if (plan.L === 0 || plan.g === 0) continue;
-    const fp = footprint(
-      lot.geom,
-      plan.g,
-      { frontSetback: p.frontSetback, slicing: slicingFor(p, lot.id) },
-      outlines,
-    );
+    const fp = footprint(lot.geom, plan.g, lotSetbackSlicing(p, lot.id), outlines);
     if (!fp.geom.length) continue;
     out.push({
       id: `P-${lot.id}`,

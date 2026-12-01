@@ -14,7 +14,7 @@ Análise da densidade de tecidos urbanos no navegador, segundo o método **Space
 2. **Relatório de correções:** confira o que foi corrigido (lista, camada "Problemas" no mapa, JSON/CSV). Se precisar, mude as tolerâncias e reexecute. Clique em **Aceitar e analisar**.
 3. **Alturas:** selecione edificações (clique, Shift/Ctrl+clique, retângulo, laço, "todas do lote/ilha", "sem altura") e informe a **altura (m)** ou o **nº de pavimentos**. Desfazer/refazer com Ctrl+Z / Ctrl+Y. Também é possível importar/exportar um CSV `id, cx, cy, altura, pavimentos`.
 4. **Mapas e Spacemate:** escolha o indicador (FSI | GSI), a agregação (lote | ilha) e a vista (2D, 3D, 2D + 3D, Spacemate). Selecionar um lote destaca lote → ilha → tecido no Spacemate. O agrupamento k-means (exploratório) pode colorir o Spacemate e os mapas.
-5. **Proposta:** no cenário "Proposta", escolha uma ilha, defina GSI_max, L_max, FSI_max (e, se quiser, aleatorização, recuo frontal ou quadra com pátio) e gere propostas. Compare com o existente e exporte em DXF ou GeoJSON.
+5. **Proposta:** no cenário "Proposta", escolha uma ilha, defina as configurações gerais da ilha (GSI_max, FSI_max, L_max, recuo frontal mínimo e fatiamento em blocos) e, se um lote precisar ser diferente dos demais, configurações específicas para ele (GSI, FSI e L efetivos, recuo e fatiamento); gere uma ou mais propostas. Compare com o existente e exporte em DXF ou GeoJSON.
 6. **Projeto:** salve no navegador ou baixe um arquivo `.json` (geometria lida, parâmetros, alturas, propostas).
 
 Os botões **ⓘ** explicam cada indicador e recurso, com as páginas do livro.

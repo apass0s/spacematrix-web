@@ -22,6 +22,7 @@ import { mapColorMode } from '../store/mapStyle';
 import { niceMax, Spacemate, type SmPoint } from '../views/Spacemate';
 import { downloadBlob, downloadText } from './download';
 import { InfoButton } from './Info';
+import { NumberField } from './NumberField';
 
 // Okabe–Ito hues far apart: orange (lots), blue (islands), vermillion (fabric)
 const TYPE_COLOR = { lot: '#E69F00', island: '#0072B2', fabric: '#D55E00' };
@@ -405,14 +406,14 @@ export function SpacematePanel({ r }: { r: CleanResult }) {
         </label>
         <label class="inline">
           FSI max
-          <input
+          <NumberField
             class="num-in"
-            type="number"
             min={0.1}
             step={0.5}
+            allowEmpty
             placeholder={fmt(yMax, 1)}
-            value={userYMax ?? ''}
-            onInput={(e) => setUserYMax(parseFloat((e.currentTarget as HTMLInputElement).value) || null)}
+            value={userYMax}
+            onChange={setUserYMax}
           />
         </label>
       </div>
@@ -480,26 +481,24 @@ export function SpacematePanel({ r }: { r: CleanResult }) {
         <div class="row small">
           <label class="inline">
             {t('sm.seed')}{' '}
-            <input
+            <NumberField
               class="num-in"
-              type="number"
               step={1}
+              integer
               value={s.seed}
-              onInput={(e) => set({ seed: parseInt((e.currentTarget as HTMLInputElement).value, 10) || 0 })}
+              onChange={(v) => v !== null && set({ seed: v })}
             />
           </label>
           <label class="inline">
             {t('sm.restarts')}{' '}
-            <input
+            <NumberField
               class="num-in"
-              type="number"
               min={1}
               max={50}
               step={1}
+              integer
               value={s.restarts}
-              onInput={(e) =>
-                set({ restarts: Math.max(1, parseInt((e.currentTarget as HTMLInputElement).value, 10) || 1) })
-              }
+              onChange={(v) => v !== null && set({ restarts: v })}
             />
           </label>
           <label class="inline">

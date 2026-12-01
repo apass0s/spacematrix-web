@@ -5,6 +5,7 @@ import type { Signal } from '@preact/signals';
 import { busy, params, runClean } from '../store/app';
 import { NET_COLOR, NET_DASH } from '../views/layers';
 import { SEVERITY_COLOR } from './fixText';
+import { NumberField } from './NumberField';
 
 type NumKey = { [K in keyof CleanParams]: CleanParams[K] extends number ? K : never }[keyof CleanParams];
 const NUMS: { k: NumKey; unit: string; step: number; pct?: boolean }[] = [
@@ -43,15 +44,11 @@ export function ParamsForm() {
         <label class="param" key={k} title={t(`param.${k}.help`)}>
           <span>{t(`param.${k}`)}</span>
           <span class="inline">
-            <input
-              type="number"
+            <NumberField
               min={0}
               step={step}
               value={pct ? Math.round(draft[k] * 1000) / 10 : draft[k]}
-              onInput={(e) => {
-                const v = parseFloat((e.currentTarget as HTMLInputElement).value);
-                if (Number.isFinite(v) && v >= 0) setDraft({ ...draft, [k]: pct ? v / 100 : v });
-              }}
+              onChange={(v) => v !== null && setDraft({ ...draft, [k]: pct ? v / 100 : v })}
             />
             <span class="unit">{unit}</span>
           </span>

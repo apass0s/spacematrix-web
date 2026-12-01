@@ -1,26 +1,39 @@
-// Design tool panel (PROMPT §8): choose an island, set GSI_max / randomiser / L_max / FSI_max,
-// generate proposals, switch between them, compare with the existing scenario, export.
+// Design tool panel (PROMPT §8): choose an island, set its general settings (GSI_max, FSI_max, L_max,
+// front setback, slicing) and, optionally, specific settings for single lots (actual GSI / FSI / L,
+// setback, slicing); generate proposals, switch between them (loading their settings), compare, export.
 import { fmt, t } from '../i18n';
 import type { Ind } from '../indicators/compute';
 import { proposalToDxf, proposalToGeoJson } from '../io/exportProposal';
 import type { CleanResult } from '../model/types';
 import { baseIndicators, focused, heightSettings, indicators } from '../store/analysis';
 import { busy, scenario } from '../store/app';
+import { useEffect, useRef } from 'preact/hooks';
+import {
+  LOT_LIMITS,
+  lotDefaults,
+  planIsland,
+  withFsi,
+  withGsi,
+  withLevels,
+  type DesignParams,
+  type LotSettings,
+} from '../design/params';
 import {
   activeProposals,
   deleteProposal,
   designParams,
   exportEpsg,
   generateProposal,
-  gsiMinAuto,
+  loadProposalParams,
   proposals,
   setActive,
   setDesignParams,
-  setLotSlicing,
+  setLotSettings,
 } from '../store/design';
 import { downloadText } from './download';
 import { SlicingFields, slicingShort } from './SlicingFields';
 import { InfoButton } from './Info';
+import { NumberField } from './NumberField';
 
 const v = (x: number | null | undefined, d = 3) => (x === null || x === undefined ? '—' : fmt(x, d));
 const dv = (a: number | null | undefined, b: number | null | undefined, d = 3) =>
@@ -88,6 +101,136 @@ function Compare({
   );
 }
 
+/** Slider with its value shown beside the label. */
+function Slider({
+  label,
+  value,
+  shown,
+  min,
+  max,
+  step,
+  onInput,
+}: {
+  label: string;
+  value: number;
+  shown: string;
+  min: number;
+  max: number;
+  step: number;
+  onInput: (v: number) => void;
+}) {
+  return (
+    <label class="param">
+      <span>
+        {label} <strong>{shown}</strong>
+      </span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onInput={(e) => {
+          const x = parseFloat((e.currentTarget as HTMLInputElement).value);
+          if (Number.isFinite(x)) onInput(x);
+        }}
+      />
+    </label>
+  );
+}
+
+function SetbackField({ value, onChange, id }: { value: number; onChange: (v: number) => void; id: string }) {
+  return (
+    <label class="param" for={id}>
+      <span>{t('design.setback')}</span>
+      <span class="inline">
+        <NumberField
+          id={id}
+          class="num-in"
+          min={0}
+          step={0.5}
+          value={value}
+          onChange={(v) => v !== null && onChange(v)}
+        />
+        <span class="unit">m</span>
+      </span>
+    </label>
+  );
+}
+
+const lotShort = (s: LotSettings) =>
+  t('design.lotShort', { g: fmt(s.gsi, 2), l: s.L, f: fmt(s.gsi * s.L, 2) });
+
+/** Specific settings of the selected lot (nested under the island settings). */
+function LotPanel({ lotId, p }: { lotId: string; p: DesignParams }) {
+  const own = p.lots[lotId] ?? null;
+  const isl = planIsland(p);
+  const set = (s: LotSettings) => setLotSettings(lotId, s);
+  return (
+    <fieldset class="lot-set">
+      <legend>{t('design.lotTitle', { lot: lotId })}</legend>
+      <label class="inline small">
+        <input
+          type="checkbox"
+          checked={!!own}
+          onChange={() => setLotSettings(lotId, own ? null : lotDefaults(p))}
+        />
+        {t('design.lotSpecific')}
+      </label>
+      {!own && (
+        <p class="small muted">
+          {t('design.lotFollows', { g: fmt(isl.g, 2), l: isl.L, f: fmt(isl.fsi, 2) })}
+        </p>
+      )}
+      {own && (
+        <div class="lot-fields">
+          <p class="small muted">{t('design.lotNote')}</p>
+          <Slider
+            label="GSI"
+            value={own.gsi}
+            shown={fmt(own.gsi, 2)}
+            min={LOT_LIMITS.gsiMin}
+            max={LOT_LIMITS.gsiMax}
+            step={0.01}
+            onInput={(v) => set(withGsi(own, v))}
+          />
+          <Slider
+            label="FSI"
+            value={own.gsi * own.L}
+            shown={fmt(own.gsi * own.L, 2)}
+            min={0}
+            max={10}
+            step={0.05}
+            onInput={(v) => set(withFsi(own, v))}
+          />
+          <Slider
+            label={t('design.levels')}
+            value={own.L}
+            shown={String(own.L)}
+            min={LOT_LIMITS.lMin}
+            max={LOT_LIMITS.lMax}
+            step={1}
+            onInput={(v) => set(withLevels(own, v))}
+          />
+          <SetbackField
+            id="lot-setback"
+            value={own.frontSetback}
+            onChange={(v) => set({ ...own, frontSetback: v })}
+          />
+          <SlicingFields
+            value={own.slicing}
+            onChange={(sl) => set({ ...own, slicing: sl })}
+            idPrefix="sl-lot"
+          />
+          <p class="small muted">
+            {t('design.lotIsland', { g: fmt(p.gsiMax, 2), f: fmt(p.fsiMax, 2), l: p.lMax })}
+          </p>
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
 export function DesignPanel({ r }: { r: CleanResult }) {
   const p = designParams.value;
   const f = focused.value;
@@ -101,16 +244,25 @@ export function DesignPanel({ r }: { r: CleanResult }) {
   const active = props.find((x) => x.id === activeId) ?? null;
   const base = baseIndicators.value;
   const cur = indicators.value;
-  const nLots = islandId ? r.lots.filter((l) => l.islandId === islandId).length : 0;
-  const num = (s: string, d: number) => {
-    const x = parseFloat(s.replace(',', '.'));
-    return Number.isFinite(x) ? x : d;
-  };
+  const islandLotIds = islandId ? r.lots.filter((l) => l.islandId === islandId).map((l) => l.id) : [];
+  const nLots = islandLotIds.length;
   const ftf = heightSettings.value.floorToFloor;
-  const lotId = f?.startsWith('L') && r.lots.find((l) => l.id === f)?.islandId === islandId ? f : null;
-  const lotOwn = lotId ? (p.lotSlicing[lotId] ?? null) : null;
-  const islandLots = new Set(r.lots.filter((l) => l.islandId === islandId).map((l) => l.id));
-  const overrides = Object.entries(p.lotSlicing).filter(([id]) => islandLots.has(id));
+  const lotId = f?.startsWith('L') && islandLotIds.includes(f) ? f : null;
+  const specific = islandLotIds.filter((id) => p.lots[id]);
+
+  // the panel shows the settings of the island's active proposal when the island is picked
+  const loaded = useRef<string | null>(null);
+  useEffect(() => {
+    if (!islandId || loaded.current === islandId) return;
+    loaded.current = islandId;
+    if (active) loadProposalParams(active, islandLotIds);
+  }, [islandId]);
+
+  const pick = (x: (typeof props)[number] | null) => {
+    if (!islandId) return;
+    setActive(islandId, x?.id ?? null);
+    if (x) loadProposalParams(x, islandLotIds);
+  };
 
   return (
     <>
@@ -132,199 +284,89 @@ export function DesignPanel({ r }: { r: CleanResult }) {
             ))}
           </select>
         </label>
-        <label class="param">
-          <span>
-            GSI_max <strong>{fmt(p.gsiMax, 2)}</strong>
-          </span>
-          <input
-            type="range"
+        <fieldset class="island-set">
+          <legend>{t('design.islandSettings')}</legend>
+          <p class="small muted">{t('design.islandNote')}</p>
+          <Slider
+            label="GSI_max"
+            value={p.gsiMax}
+            shown={fmt(p.gsiMax, 2)}
             min={0.05}
             max={1}
             step={0.01}
-            value={p.gsiMax}
-            onInput={(e) =>
-              setDesignParams({ gsiMax: num((e.currentTarget as HTMLInputElement).value, p.gsiMax) })
-            }
+            onInput={(v) => setDesignParams({ gsiMax: v })}
           />
-        </label>
-        <label class="inline small">
-          <input
-            type="checkbox"
-            checked={p.randomize}
-            onChange={() => setDesignParams({ randomize: !p.randomize })}
-          />{' '}
-          {t('design.randomize')}
-        </label>
-        {p.randomize && (
-          <div class="indent">
-            <label class="param">
-              <span>{t('sm.seed')}</span>
-              <input
-                class="num-in"
-                type="number"
-                step={1}
-                value={p.seed}
-                onInput={(e) =>
-                  setDesignParams({
-                    seed: Math.floor(num((e.currentTarget as HTMLInputElement).value, p.seed)),
-                  })
-                }
-              />
-            </label>
-            <label class="param" title={t('design.gsiMinHelp')}>
-              <span>GSI_min {gsiMinAuto.value && <span class="muted">({t('design.auto')})</span>}</span>
-              <input
-                class="num-in"
-                type="number"
-                min={0}
-                max={p.gsiMax}
-                step={0.01}
-                value={p.gsiMin}
-                onInput={(e) => {
-                  gsiMinAuto.value = false;
-                  setDesignParams({
-                    gsiMin: Math.min(
-                      p.gsiMax,
-                      Math.max(0, num((e.currentTarget as HTMLInputElement).value, p.gsiMin)),
-                    ),
-                  });
-                }}
-              />
-            </label>
-            {!gsiMinAuto.value && (
-              <button
-                class="btn small ghost"
-                onClick={() => {
-                  gsiMinAuto.value = true;
-                  setDesignParams({});
-                }}
-              >
-                {t('design.gsiMinReset')}
-              </button>
-            )}
-            <label class="inline small" title={t('design.reachHelp')}>
-              <input
-                type="checkbox"
-                checked={p.gsiMinReachFsi}
-                onChange={() => setDesignParams({ gsiMinReachFsi: !p.gsiMinReachFsi })}
-              />{' '}
-              {t('design.reach', { v: fmt(p.fsiMax / Math.max(1, p.lMax), 3) })}
-            </label>
-          </div>
-        )}
-        <label class="param">
-          <span>L_max</span>
-          <input
-            class="num-in"
-            type="number"
-            min={1}
-            step={1}
-            value={p.lMax}
-            onInput={(e) =>
-              setDesignParams({
-                lMax: Math.max(1, Math.floor(num((e.currentTarget as HTMLInputElement).value, p.lMax))),
-              })
-            }
-          />
-        </label>
-        <label class="param">
-          <span>FSI_max</span>
-          <input
-            class="num-in"
-            type="number"
-            min={0.05}
-            step={0.1}
-            value={p.fsiMax}
-            onInput={(e) =>
-              setDesignParams({
-                fsiMax: Math.max(0.01, num((e.currentTarget as HTMLInputElement).value, p.fsiMax)),
-              })
-            }
-          />
-        </label>
-        <label class="param">
-          <span>{t('design.setback')}</span>
-          <span class="inline">
-            <input
+          <label class="param">
+            <span>FSI_max</span>
+            <NumberField
               class="num-in"
-              type="number"
-              min={0}
-              step={0.5}
-              value={p.frontSetback}
-              onInput={(e) =>
-                setDesignParams({
-                  frontSetback: Math.max(0, num((e.currentTarget as HTMLInputElement).value, p.frontSetback)),
-                })
-              }
+              min={0.01}
+              step={0.1}
+              value={p.fsiMax}
+              onChange={(v) => v !== null && setDesignParams({ fsiMax: v })}
             />
-            <span class="unit">m</span>
-          </span>
-        </label>
-        <fieldset class="slicing-set">
-          <legend>
-            {t('slicing.title')} <InfoButton topic="design" />
-          </legend>
-          <p class="small muted">{t('slicing.islandNote')}</p>
-          <SlicingFields
-            value={p.slicing}
-            onChange={(s) => setDesignParams({ slicing: s })}
-            idPrefix="sl-island"
+          </label>
+          <label class="param">
+            <span>L_max</span>
+            <NumberField
+              class="num-in"
+              min={1}
+              step={1}
+              integer
+              value={p.lMax}
+              onChange={(v) => v !== null && setDesignParams({ lMax: v })}
+            />
+          </label>
+          <SetbackField
+            id="island-setback"
+            value={p.frontSetback}
+            onChange={(v) => setDesignParams({ frontSetback: v })}
           />
-          {lotId && islandId && (
-            <div class="lot-override">
+          <div class="slicing-set">
+            <p class="small">
+              <strong>{t('slicing.title')}</strong>
+            </p>
+            <SlicingFields
+              value={p.slicing}
+              onChange={(s) => setDesignParams({ slicing: s })}
+              idPrefix="sl-island"
+            />
+            <p class="small muted">{t('slicing.note')}</p>
+          </div>
+
+          {lotId && <LotPanel lotId={lotId} p={p} />}
+          {!lotId && islandId && <p class="small muted">{t('design.pickLot')}</p>}
+          {specific.length > 0 && (
+            <div class="overrides">
               <p class="small">
-                <strong>{t('slicing.lotTitle', { lot: lotId })}</strong>
+                <strong>{t('design.lotsSpecific')}</strong>
               </p>
-              <label class="inline small">
-                <input
-                  type="radio"
-                  name="lotsl"
-                  checked={!lotOwn}
-                  onChange={() => setLotSlicing(lotId, null)}
-                />
-                {t('slicing.useIsland')}
-              </label>
-              <label class="inline small">
-                <input
-                  type="radio"
-                  name="lotsl"
-                  checked={!!lotOwn}
-                  onChange={() => setLotSlicing(lotId, { ...p.slicing })}
-                />
-                {t('slicing.useOwn')}
-              </label>
-              {lotOwn && (
-                <SlicingFields value={lotOwn} onChange={(s) => setLotSlicing(lotId, s)} idPrefix="sl-lot" />
-              )}
+              <ul class="small">
+                {specific.map((id) => (
+                  <li key={id} class={id === lotId ? 'current' : ''}>
+                    <button class="btn small ghost" onClick={() => (focused.value = id)}>
+                      {id}
+                    </button>{' '}
+                    {lotShort(p.lots[id]!)}
+                    <button
+                      class="btn small ghost"
+                      onClick={() => setLotSettings(id, null)}
+                      aria-label={t('design.removeLot', { lot: id })}
+                      title={t('design.removeLot', { lot: id })}
+                    >
+                      ✕
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
-          )}
-          {!lotId && islandId && <p class="small muted">{t('slicing.pickLot')}</p>}
-          {overrides.length > 0 && (
-            <ul class="overrides small">
-              {overrides.map(([id, s]) => (
-                <li key={id}>
-                  <button class="btn small ghost" onClick={() => (focused.value = id)}>
-                    {id}
-                  </button>{' '}
-                  {slicingShort(s)}
-                  <button
-                    class="btn small ghost"
-                    onClick={() => setLotSlicing(id, null)}
-                    aria-label={t('slicing.removeOwn', { lot: id })}
-                    title={t('slicing.removeOwn', { lot: id })}
-                  >
-                    ✕
-                  </button>
-                </li>
-              ))}
-            </ul>
           )}
         </fieldset>
         <div class="row">
           <button
             class="btn primary"
             disabled={!islandId || !nLots || !!busy.value}
-            onClick={() => islandId && generateProposal(islandId)}
+            onClick={() => islandId && generateProposal(islandId, islandLotIds)}
           >
             {t('design.generate')}
           </button>
@@ -332,7 +374,7 @@ export function DesignPanel({ r }: { r: CleanResult }) {
             <button
               class="btn"
               disabled={!!busy.value}
-              onClick={() => islandId && generateProposal(islandId, active.id)}
+              onClick={() => islandId && generateProposal(islandId, islandLotIds, active.id)}
               title={t('design.updateHelp')}
             >
               {t('design.update', { name: active.name })}
@@ -354,12 +396,7 @@ export function DesignPanel({ r }: { r: CleanResult }) {
           <ul class="proposal-list small" role="radiogroup" aria-labelledby="proposals-title">
             <li>
               <label class="inline">
-                <input
-                  type="radio"
-                  name="prop"
-                  checked={!activeId}
-                  onChange={() => setActive(islandId, null)}
-                />{' '}
+                <input type="radio" name="prop" checked={!activeId} onChange={() => pick(null)} />{' '}
                 <strong>{t('header.scenario.existing')}</strong>
               </label>
             </li>
@@ -367,12 +404,7 @@ export function DesignPanel({ r }: { r: CleanResult }) {
               <li key={x.id} class={activeId === x.id ? 'active' : ''}>
                 <div class="proposal-head">
                   <label class="inline">
-                    <input
-                      type="radio"
-                      name="prop"
-                      checked={activeId === x.id}
-                      onChange={() => setActive(islandId, x.id)}
-                    />{' '}
+                    <input type="radio" name="prop" checked={activeId === x.id} onChange={() => pick(x)} />{' '}
                     <strong>{x.name}</strong>
                   </label>
                   <button
@@ -387,12 +419,11 @@ export function DesignPanel({ r }: { r: CleanResult }) {
                 <div class="muted">
                   GSI_max {fmt(x.params.gsiMax, 2)} · L_max {x.params.lMax} · FSI_max{' '}
                   {fmt(x.params.fsiMax, 2)}
-                  {x.params.randomize && ` · ${t('design.randomShort', { seed: x.params.seed })}`}
                   {x.params.frontSetback > 0 &&
                     ` · ${t('design.setbackShort', { m: fmt(x.params.frontSetback, 1) })}`}
                   {` · ${slicingShort(x.params.slicing)}`}
-                  {Object.keys(x.params.lotSlicing ?? {}).length > 0 &&
-                    ` · ${t('slicing.ownCount', { n: Object.keys(x.params.lotSlicing ?? {}).length })}`}
+                  {Object.keys(x.params.lots).length > 0 &&
+                    ` · ${t('design.specificCount', { n: Object.keys(x.params.lots).length })}`}
                 </div>
               </li>
             ))}
@@ -418,8 +449,10 @@ export function DesignPanel({ r }: { r: CleanResult }) {
               n: active.buildings.length,
               lim: active.buildings.filter((b) => b.plan.limitedByLmax).length,
             })}
-            {active.params.frontSetback > 0 &&
+            {active.buildings.some((b) => b.front) &&
               ` ${t('design.setbackSummary', { n: active.buildings.filter((b) => b.front).length })}`}
+            {Object.keys(active.params.lots).length > 0 &&
+              ` ${t('design.specificSummary', { n: Object.keys(active.params.lots).length })}`}
           </p>
           {active.buildings.some((b) => !b.ok) && (
             <p class="small warn-text">
@@ -466,14 +499,13 @@ export function DesignPanel({ r }: { r: CleanResult }) {
             </button>
             <label class="inline">
               EPSG{' '}
-              <input
+              <NumberField
                 class="num-in"
-                type="number"
+                min={1}
                 step={1}
+                integer
                 value={exportEpsg.value}
-                onInput={(e) =>
-                  (exportEpsg.value = Math.floor(num((e.currentTarget as HTMLInputElement).value, 31984)))
-                }
+                onChange={(v) => v !== null && (exportEpsg.value = v)}
               />
             </label>
           </div>

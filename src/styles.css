@@ -1156,32 +1156,48 @@ ul.about-topics li {
   margin-left: 0.4rem;
 }
 
-/* design tool: slicing */
-fieldset.slicing-set {
+/* design tool: island settings with the selected lot's specific settings nested inside */
+fieldset.island-set,
+fieldset.lot-set {
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 0.4rem 0.6rem;
+  padding: 0.4rem 0.6rem 0.5rem;
   display: grid;
   gap: 0.35rem;
+  min-width: 0;
 }
-fieldset.slicing-set legend {
+fieldset.island-set legend,
+fieldset.lot-set legend {
   font-weight: 600;
   font-size: 0.9rem;
 }
+fieldset.lot-set {
+  border-style: dashed;
+  border-color: var(--accent);
+  margin-top: 0.2rem;
+}
+.lot-fields,
+.slicing-set,
 .slicing {
   display: grid;
   gap: 0.3rem;
 }
-.lot-override {
+.slicing-set {
   border-top: 1px dashed var(--border);
   padding-top: 0.35rem;
-  display: grid;
-  gap: 0.25rem;
 }
-ul.overrides {
-  list-style: none;
+.slicing-set p,
+.overrides p,
+.lot-set p {
   margin: 0;
+}
+.overrides ul {
+  list-style: none;
+  margin: 0.2rem 0 0;
   padding: 0;
+}
+.overrides li.current {
+  font-weight: 600;
 }
 
 /* header: brand as wide as the side panel, so the scenario buttons start above the map area */

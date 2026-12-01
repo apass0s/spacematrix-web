@@ -2,6 +2,7 @@
 // The cleaned result is NOT stored: the pipeline is deterministic, so it is rebuilt on load and the
 // building ids that key the heights come out the same.
 import type { CleanParams } from '../clean/params';
+import { normalizeParams } from '../design/params';
 import type { RawDataset, Role } from '../dxf/dataset';
 import type { Heights, HeightSettings } from '../indicators/compute';
 import type { Proposal } from '../design/scenario';
@@ -41,5 +42,8 @@ export function parseProject(text: string): Project {
   if (p?.format !== PROJECT_FORMAT) throw new ProjectError('error.projectFormat');
   if ((p.version ?? 0) > PROJECT_VERSION) throw new ProjectError('error.projectVersion');
   if (!p.raw?.roles || !p.params || !p.heightSettings) throw new ProjectError('error.projectFormat');
-  return { proposals: [], activeProposals: {}, excludedLayers: {}, heights: {}, ...p } as Project;
+  const out = { proposals: [], activeProposals: {}, excludedLayers: {}, heights: {}, ...p } as Project;
+  // proposals saved by earlier versions (randomiser, per-lot slicing) → current parameters
+  out.proposals = out.proposals.map((x) => ({ ...x, params: normalizeParams(x.params) }));
+  return out;
 }

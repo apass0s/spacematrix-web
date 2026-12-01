@@ -14,6 +14,7 @@ import {
 } from '../store/project';
 import { downloadText } from './download';
 import { Modal } from './Modal';
+import { NumberField } from './NumberField';
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [s, setS] = useState<HeightSettings>(heightSettings.value);
@@ -33,17 +34,11 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         <label class="param">
           <span>{t('settings.floorToFloor')}</span>
           <span class="inline">
-            <input
-              type="number"
+            <NumberField
               min={0.5}
               step={0.1}
               value={s.floorToFloor}
-              onInput={(e) =>
-                setS({
-                  ...s,
-                  floorToFloor: Math.max(0.5, parseFloat((e.currentTarget as HTMLInputElement).value) || 3),
-                })
-              }
+              onChange={(v) => v !== null && setS({ ...s, floorToFloor: v })}
             />
             <span class="unit">m</span>
           </span>
@@ -51,20 +46,12 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         <label class="param">
           <span>{t('settings.defaultLevels')}</span>
           <span class="inline">
-            <input
-              type="number"
+            <NumberField
               min={0}
               step={1}
+              integer
               value={s.defaultLevels}
-              onInput={(e) =>
-                setS({
-                  ...s,
-                  defaultLevels: Math.max(
-                    0,
-                    Math.floor(parseFloat((e.currentTarget as HTMLInputElement).value) || 0),
-                  ),
-                })
-              }
+              onChange={(v) => v !== null && setS({ ...s, defaultLevels: v })}
             />
             <span class="unit" />
           </span>

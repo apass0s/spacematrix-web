@@ -264,7 +264,7 @@ test('upload → correction report → accept → main map', async ({ page }) =>
   expect(geo.features.length).toBe(fsiOfI01.length);
   expect(geo.features[0].geometry.coordinates[0][0][0][0]).toBeGreaterThan(686000); // world coordinates
   // second proposal with a 4 m front setback: applied to every lot of I01 (all face the street)
-  await page.getByLabel('Minimum front setback').fill('4');
+  await page.getByLabel('Minimum front setback').first().fill('4');
   await page.getByRole('button', { name: 'Generate proposal' }).click();
   const props = page.locator('ul.proposal-list li');
   await expect(props).toHaveCount(3); // existing + 2 proposals
@@ -272,10 +272,44 @@ test('upload → correction report → accept → main map', async ({ page }) =>
     'Front setback applied to 16 lot(s)',
   );
   await page.getByLabel('Slice buildings into blocks').first().check();
-  await page.getByLabel('Max. footprint per block').first().fill('150');
+  // typed key by key (as a user does): "6" must not be clamped to the minimum (10) on the way to "600"
+  const maxArea = page.getByLabel('Max. footprint per block').first();
+  await maxArea.fill('');
+  await maxArea.pressSequentially('600');
+  await expect(maxArea).toHaveValue('600');
+  await maxArea.fill('');
+  await maxArea.pressSequentially('5'); // below the minimum while typing: kept as typed…
+  await expect(maxArea).toHaveValue('5');
+  await maxArea.press('Tab'); // …and clamped to the minimum on leaving the field
+  await expect(maxArea).toHaveValue('10');
+  await maxArea.fill('');
+  await maxArea.pressSequentially('150');
+  await maxArea.press('Enter');
+  // specific settings for one lot of I01 (picked in the table): actual GSI 0.2 and L 9 → FSI 1.8
+  const firstI01 = page
+    .locator('table.grid tbody tr')
+    .filter({ has: page.locator('td:nth-child(2)', { hasText: /^I01$/ }) })
+    .first();
+  const lotOfI01 = (await firstI01.locator('td').first().textContent())!.trim();
+  await firstI01.click();
+  const lotSet = page.locator('fieldset.lot-set');
+  await expect(lotSet).toContainText(`Selected lot: ${lotOfI01}`);
+  await expect(lotSet).toContainText('This lot follows the island settings');
+  await lotSet.getByLabel('Specific settings for this lot').check();
+  await lotSet.getByLabel(/^Levels \(L\)/).fill('9');
+  await lotSet.getByLabel(/^GSI/).fill('0.2');
+  await expect(lotSet.getByLabel(/^FSI/)).toHaveValue('1.8');
   await page.getByRole('button', { name: /^Update Proposal 2/ }).click();
   await expect(props).toHaveCount(3); // updated in place, no new proposal
   await expect(props.nth(2)).toContainText('blocks ≤ 150 m², gap 4.0 m');
+  await expect(props.nth(2)).toContainText('1 lot(s) with specific settings');
+  const lotRow = await page
+    .locator('table.grid tbody tr')
+    .filter({ has: page.locator('td:first-child', { hasText: new RegExp(`^${lotOfI01}$`) }) })
+    .locator('td')
+    .allTextContents();
+  expect(parseFloat(lotRow[7]!)).toBeCloseTo(9, 5); // L
+  expect(Math.abs(parseFloat(lotRow[5]!) / 0.2 - 1)).toBeLessThanOrEqual(0.006); // GSI
   await page.getByRole('radio', { name: '3D', exact: true }).click();
   await expect(page.locator('canvas.map3d-canvas')).toBeVisible({ timeout: 20_000 });
   await page.screenshot({ path: 'test-results/design-sliced-3d.png' });
@@ -286,6 +320,10 @@ test('upload → correction report → accept → main map', async ({ page }) =>
     .getByRole('button', { name: /Delete/ })
     .click();
   await expect(props).toHaveCount(2);
+  // picking a proposal loads its settings back into the panel (Proposal 1: no setback, no lot settings)
+  await props.nth(1).getByRole('radio').check();
+  await expect(page.getByLabel('Minimum front setback').first()).toHaveValue('0');
+  await expect(page.locator('fieldset.lot-set')).toContainText('This lot follows the island settings');
   await page.locator('.scenario-switch').getByRole('radio', { name: 'Existing', exact: true }).click();
 
   // project: download JSON, start over, reopen → heights kept
