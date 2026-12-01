@@ -1,12 +1,22 @@
-// Map layers for a cleaning result (Phase 2: geometry + Problems layer).
+// Map layers for a cleaning result: geometry, indicator colours, building greys, Problems layer.
 import { fmt, t } from '../i18n';
 import type { Ind, Indicators } from '../indicators/compute';
 import type { CleanResult } from '../model/types';
 import { fixText, SEVERITY_COLOR } from '../ui/fixText';
 import type { MapFeature, MapLayer } from './MapView';
+import { greyFor } from './scales';
 
 export const NET_DASH = '10 6';
 export const NET_COLOR = { internal: '#d0621b', external: '#b3261e', dangle: '#7b3fa0' } as const;
+
+/** Styling of the analysis map (main screen); absent on the report screen. */
+export interface MapStyle {
+  indicator: 'FSI' | 'GSI';
+  agg: 'lot' | 'island';
+  color: (v: number | null) => string;
+  greyBy: 'levels' | 'height';
+  greyMax: number;
+}
 
 /** Indicator lines for a tooltip; L and OSR show "—" when undefined. */
 export function indLines(i: Ind | undefined): string[] {
@@ -15,63 +25,79 @@ export function indLines(i: Ind | undefined): string[] {
   return [`GSI ${v(i.GSI, 3)} · FSI ${v(i.FSI, 3)}`, `L ${v(i.L, 2)} · OSR ${v(i.OSR, 3)}`];
 }
 
-/** Grey by number of levels: light = low, dark = high. */
-export function greyFor(levels: number, maxLevels: number): string {
-  const t = maxLevels > 0 ? Math.min(1, levels / maxLevels) : 0;
-  const l = Math.round(82 - t * 64); // 82 % → 18 % lightness
-  return `hsl(220 8% ${l}%)`;
+export function islandTip(r: CleanResult, ind: Indicators | null | undefined, id: string): string[] {
+  const s = r.islands.find((x) => x.id === id);
+  if (!s) return [];
+  const i = ind?.islands.get(id);
+  return [
+    `${t('entity.island')} ${s.id}`,
+    `${t('tip.area')}: ${fmt(s.area, 1)} m²`,
+    `${t('entity.lots')}: ${s.lotIds.length} · ${t('entity.buildings')}: ${s.buildingIds.length}`,
+    ...indLines(i),
+    ...(i && i.T !== null ? [`T ${fmt(i.T, 3)}`] : []),
+  ];
 }
 
-export function resultLayers(r: CleanResult, hiddenFixTypes: string[], ind?: Indicators | null): MapLayer[] {
-  const maxLevels = ind ? Math.max(1, ...[...ind.buildings.values()].map((b) => b.levels)) : 1;
+export function lotTip(r: CleanResult, ind: Indicators | null | undefined, id: string): string[] {
+  const l = r.lots.find((x) => x.id === id);
+  if (!l) return [];
+  return [
+    `${t('entity.lot')} ${l.id}`,
+    `${t('tip.area')}: ${fmt(l.area, 1)} m²`,
+    `${t('entity.island')}: ${l.islandId ?? '—'} · ${t('entity.buildings')}: ${l.buildingIds.length}`,
+    ...indLines(ind?.lots.get(l.id)),
+    ...l.flags.map((f) => t(`flag.${f}`)),
+  ];
+}
+
+export function buildingTip(r: CleanResult, ind: Indicators | null | undefined, id: string): string[] {
+  const b = r.buildings.find((x) => x.id === id);
+  if (!b) return [];
+  const lv = ind?.buildings.get(id);
+  return [
+    `${t('entity.building')} ${b.id}`,
+    `${t('tip.footprint')}: ${fmt(b.footprint, 1)} m²`,
+    ...(lv
+      ? [
+          `${t('tip.levels')}: ${fmt(lv.levels, 0)} · ${t('tip.height')}: ${fmt(lv.height, 1)} m · F ${fmt(lv.gfa, 1)} m²`,
+          ...(lv.set ? [] : [t('flag.heightNotProvided')]),
+          ...(lv.belowFloor ? [t('flag.belowFloor')] : []),
+        ]
+      : []),
+    `${t('entity.lot')}: ${b.lotId ?? '—'} · ${t('entity.island')}: ${b.islandId ?? '—'}`,
+    ...b.flags.filter((f) => f !== 'heightNotProvided').map((f) => t(`flag.${f}`)),
+  ];
+}
+
+/** Tooltip for any feature key (shared by the 2D and 3D maps). */
+export function tipFor(r: CleanResult, ind: Indicators | null | undefined, key: string): string[] {
+  if (key.startsWith('B')) return buildingTip(r, ind, key);
+  if (key.startsWith('L')) return lotTip(r, ind, key);
+  if (key.startsWith('I')) return islandTip(r, ind, key);
+  return [];
+}
+
+export function resultLayers(r: CleanResult, hiddenFixTypes: string[], ind?: Indicators | null, style?: MapStyle): MapLayer[] {
+  const colorIslands = !!style && !!ind && style.agg === 'island';
+  const colorLots = !!style && !!ind && style.agg === 'lot';
   const islands: MapFeature[] = r.islands.map((s) => ({
     key: s.id,
     kind: 'poly',
     parts: s.geom,
-    tip: () => {
-      const i = ind?.islands.get(s.id);
-      return [
-        `${t('entity.island')} ${s.id}`,
-        `${t('tip.area')}: ${fmt(s.area, 1)} m²`,
-        `${t('entity.lots')}: ${s.lotIds.length} · ${t('entity.buildings')}: ${s.buildingIds.length}`,
-        ...indLines(i),
-        ...(i && i.T !== null ? [`T ${fmt(i.T, 3)}`] : []),
-      ];
-    },
+    fill: colorIslands ? style!.color(ind!.islands.get(s.id)?.[style!.indicator] ?? null) : undefined,
+    tip: () => islandTip(r, ind, s.id),
   }));
   const lots: MapFeature[] = r.lots.map((l) => ({
     key: l.id,
     kind: 'poly',
     parts: l.geom,
-    tip: () => [
-      `${t('entity.lot')} ${l.id}`,
-      `${t('tip.area')}: ${fmt(l.area, 1)} m²`,
-      `${t('entity.island')}: ${l.islandId ?? '—'} · ${t('entity.buildings')}: ${l.buildingIds.length}`,
-      ...indLines(ind?.lots.get(l.id)),
-      ...l.flags.map((f) => t(`flag.${f}`)),
-    ],
+    fill: colorLots ? style!.color(ind!.lots.get(l.id)?.[style!.indicator] ?? null) : undefined,
+    tip: () => lotTip(r, ind, l.id),
   }));
   const buildings: MapFeature[] = r.buildings.map((b) => {
     const lv = ind?.buildings.get(b.id);
-    return {
-      key: b.id,
-      kind: 'poly',
-      parts: b.geom,
-      fill: lv ? greyFor(lv.levels, maxLevels) : undefined,
-      tip: () => [
-        `${t('entity.building')} ${b.id}`,
-        `${t('tip.footprint')}: ${fmt(b.footprint, 1)} m²`,
-        ...(lv
-          ? [
-              `${t('tip.levels')}: ${fmt(lv.levels, 0)} · ${t('tip.height')}: ${fmt(lv.height, 1)} m · F ${fmt(lv.gfa, 1)} m²`,
-              ...(lv.set ? [] : [t('flag.heightNotProvided')]),
-              ...(lv.belowFloor ? [t('flag.belowFloor')] : []),
-            ]
-          : []),
-        `${t('entity.lot')}: ${b.lotId ?? '—'} · ${t('entity.island')}: ${b.islandId ?? '—'}`,
-        ...b.flags.filter((f) => f !== 'heightNotProvided').map((f) => t(`flag.${f}`)),
-      ],
-    };
+    const g = lv && style ? greyFor(style.greyBy === 'levels' ? lv.levels : lv.height, style.greyMax) : undefined;
+    return { key: b.id, kind: 'poly', parts: b.geom, fill: g, tip: () => buildingTip(r, ind, b.id) };
   });
   const network: MapFeature[] = r.network.map((e, i) => ({
     key: `N${i}`,
@@ -91,10 +117,24 @@ export function resultLayers(r: CleanResult, hiddenFixTypes: string[], ind?: Ind
       fill: SEVERITY_COLOR[f.severity],
       tip: () => [`${f.id} · ${t(`fix.${f.type}`)}`, fixText(f)],
     }));
+  if (!style) {
+    // report screen: neutral geometry
+    return [
+      { id: 'islands', features: islands, style: { fill: '#f3f1ea', stroke: '#8c8571', width: 1.2 } },
+      { id: 'lots', features: lots, style: { fill: '#e6dfcc', stroke: '#a69d84', width: 0.6 } },
+      { id: 'buildings', features: buildings, style: { fill: '#4b5060', stroke: '#2b2f38', width: 0.4 } },
+      { id: 'network', features: network, style: { stroke: NET_COLOR.internal, width: 2 } },
+      { id: 'problems', features: problems, style: { stroke: '#ffffff', width: 1.5, radius: 5 } },
+    ];
+  }
+  // Analysis map: the selected aggregation is filled with the indicator colour, the other one is
+  // drawn as outlines on top (PROMPT §7.1).
+  const outline = (fs: MapFeature[]) => fs.map((f) => ({ ...f, key: `${f.key}#o`, fill: undefined }));
   return [
-    { id: 'islands', features: islands, style: { fill: '#f3f1ea', stroke: '#8c8571', width: 1.2 } },
-    { id: 'lots', features: lots, style: { fill: '#e6dfcc', stroke: '#a69d84', width: 0.6 } },
-    { id: 'buildings', features: buildings, style: { fill: '#4b5060', stroke: '#2b2f38', width: 0.4 } },
+    { id: 'islands', features: islands, style: { fill: colorIslands ? undefined : '#f3f1ea', stroke: '#8c8571', width: colorIslands ? 0.8 : 0 } },
+    { id: 'lots', features: lots, style: { fill: colorLots ? undefined : 'rgba(0,0,0,0)', stroke: colorLots ? 'rgba(255,255,255,0.7)' : '#5d5848', width: colorLots ? 0.6 : 0.9 } },
+    { id: 'islands', features: outline(islands), style: { stroke: '#2e2b24', width: colorIslands ? 0 : 1.8 }, pickable: false },
+    { id: 'buildings', features: buildings, style: { fill: '#4b5060', stroke: '#ffffff', width: 0.7 } },
     { id: 'network', features: network, style: { stroke: NET_COLOR.internal, width: 2 } },
     { id: 'problems', features: problems, style: { stroke: '#ffffff', width: 1.5, radius: 5 } },
   ];

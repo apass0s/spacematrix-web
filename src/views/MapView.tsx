@@ -4,7 +4,7 @@ import Flatbush from 'flatbush';
 import { select } from 'd3-selection';
 import 'd3-transition';
 import { zoom as d3zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { BBox, Pt } from '../dxf/types';
 import { bboxOf, distToLine, pointInPolygon } from '../geom/ring';
 import { fmt, t } from '../i18n';
@@ -259,7 +259,8 @@ export function MapView({ layers, bbox, visible, highlight, focus, onPick, tool 
       const dpr = window.devicePixelRatio || 1;
       c.width = Math.round(wrap.clientWidth * dpr);
       c.height = Math.round(wrap.clientHeight * dpr);
-      if (first && wrap.clientWidth > 0) {
+      // fit once the container has its real size (a 0-height pass would give zoom = 0)
+      if (first && wrap.clientWidth > 0 && wrap.clientHeight > 0) {
         first = false;
         fit(false);
       }
@@ -277,7 +278,8 @@ export function MapView({ layers, bbox, visible, highlight, focus, onPick, tool 
 
   // keep the latest draw for the handlers, and redraw on any prop change
   drawRef.current = draw;
-  useEffect(() => {
+  // layout effect: the canvas is repainted before the browser paints, so it never lags the legend
+  useLayoutEffect(() => {
     draw();
   });
 

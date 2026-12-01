@@ -752,3 +752,133 @@ table.saved {
 .line-swatch {
   vertical-align: middle;
 }
+
+/* ---- Phase 4: style bar, legend, 3D ---- */
+.workspace.main .map-col {
+  grid-template-rows: auto auto minmax(260px, 1fr) auto;
+}
+.style-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  padding: 0.35rem 0.75rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+.seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.seg-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-right: 0.35rem;
+}
+.style-more {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  align-items: center;
+}
+.style-more fieldset.domain {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.8rem;
+  align-items: center;
+}
+.style-more fieldset.domain legend {
+  float: left;
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-right: 0.3rem;
+}
+.style-more input[type='number'] {
+  width: 5rem;
+  font: inherit;
+  padding: 0.15rem 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.views {
+  position: relative;
+  display: grid;
+  min-height: 0;
+}
+.views.split {
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  background: var(--border);
+}
+.views .map-wrap {
+  min-height: 260px;
+}
+.map3d {
+  position: relative;
+  overflow: hidden;
+}
+.map3d-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  touch-action: none;
+}
+.map3d-loading,
+.map3d-fail {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.legend {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 1.8rem;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.45rem 0.6rem;
+  font-size: 0.78rem;
+  width: 270px;
+  max-width: calc(100% - 1.2rem);
+  z-index: 2;
+}
+.legend-fabric {
+  margin: 0 0 0.4rem;
+  font-size: 0.82rem;
+}
+.legend-item {
+  display: grid;
+  gap: 2px;
+  margin-top: 0.35rem;
+}
+.legend .bar {
+  display: block;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+.legend .ticks {
+  display: flex;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.legend .nodata {
+  color: var(--muted);
+}
+@media (max-width: 760px) {
+  .views.split {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
+  }
+  .legend {
+    position: static;
+    width: auto;
+    margin: 0.4rem;
+  }
+}

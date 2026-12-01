@@ -9,7 +9,7 @@ const available = Object.values(FILES).every((f) => existsSync(join(DIR, f)));
 test.skip(!available, 'needs ./dados');
 
 async function canvasCoverage(page: Page) {
-  return page.locator('canvas').evaluate((c: HTMLCanvasElement) => {
+  return page.locator('canvas.map-canvas').evaluate((c: HTMLCanvasElement) => {
     const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
     let n = 0;
     for (let i = 3; i < d.length; i += 4) if (d[i]! > 0) n++;
@@ -77,6 +77,45 @@ test('upload → correction report → accept → main map', async ({ page }) =>
   await page.keyboard.press('Control+y');
   await expect.poll(() => ind('FSI')).toBeCloseTo(2 * gsi, 3);
   await page.screenshot({ path: 'test-results/main.png' });
+
+  // legend: fabric line follows the selected indicator
+  const legend = page.locator('.legend');
+  await expect(legend).toContainText(/Fabric — FSI: 0\.26 · N: 0\.017 m\/m² \(168 m\/ha\)/);
+  await page.getByRole('radio', { name: 'GSI' }).click();
+  await expect(legend).toContainText(/Fabric — GSI: 0\.13/);
+  await page.getByRole('radio', { name: 'Island', exact: true }).click();
+  await expect(legend).toContainText('GSI — by island');
+  await page.screenshot({ path: 'test-results/main-gsi-island.png' });
+
+  // 3D view: WebGL canvas draws something; split view shows both maps
+  await page.getByRole('radio', { name: '3D', exact: true }).click();
+  const gl = page.locator('canvas.map3d-canvas');
+  await expect(gl).toBeVisible({ timeout: 20_000 });
+  await expect
+    .poll(
+      () =>
+        gl.evaluate((c: HTMLCanvasElement) => {
+          const d = document.createElement('canvas');
+          d.width = c.width;
+          d.height = c.height;
+          const x = d.getContext('2d')!;
+          x.drawImage(c, 0, 0);
+          const px = x.getImageData(0, 0, d.width, d.height).data;
+          let n = 0;
+          for (let i = 0; i < px.length; i += 4) if (px[i]! < 200 || px[i + 2]! < 200) n++;
+          return n / (px.length / 4);
+        }),
+      { timeout: 10_000 },
+    )
+    .toBeGreaterThan(0.05);
+  await page.screenshot({ path: 'test-results/main-3d.png' });
+  await page.getByRole('radio', { name: '2D + 3D' }).click();
+  await expect(page.locator('.views.split canvas')).toHaveCount(2);
+  await expect.poll(() => canvasCoverage(page), { timeout: 5000 }).toBeGreaterThan(0.05);
+  await page.screenshot({ path: 'test-results/main-split.png' });
+  await page.getByRole('radio', { name: '2D', exact: true }).click();
+  await page.getByRole('radio', { name: 'FSI' }).click();
+  await page.getByRole('radio', { name: 'Lot', exact: true }).click();
 
   // data table: islands tab has 24 rows; clicking a row focuses it
   await page.getByRole('tab', { name: /Islands/ }).click();

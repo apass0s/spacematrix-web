@@ -23,7 +23,7 @@ describe('i18n', () => {
     const used = new Set<string>();
     for (const f of files) {
       const src = readFileSync(join(root, f), 'utf8');
-      for (const m of src.matchAll(/['"`]((?:warn|error|upload|raw|map|tip|header|role|status|app|report|summary|entity|net|layers|main|input|clean|a11y|param|heights|ind|table|tools|project|settings|modal)\.[\w.]+)['"`]/g)) used.add(m[1]!);
+      for (const m of src.matchAll(/['"`]((?:warn|error|upload|raw|map|tip|header|role|status|app|report|summary|entity|net|layers|main|input|clean|a11y|param|heights|ind|table|tools|project|settings|modal|legend|style|map3d)\.[\w.]+)['"`]/g)) used.add(m[1]!);
     }
     const missing = [...used].filter((k) => !(k in DICTS['pt-BR']));
     expect(missing).toEqual([]);

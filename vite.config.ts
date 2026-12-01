@@ -29,7 +29,8 @@ export default defineConfig({
       ].map((m) => `jsts/org/locationtech/jts/${m}.js`),
     ],
   },
-  build: { target: 'es2022', sourcemap: true },
+  // three.js (≈ 600 kB) is a lazily loaded chunk used only by the 3D view
+  build: { target: 'es2022', sourcemap: true, chunkSizeWarningLimit: 700 },
   test: {
     include: ['tests/**/*.test.ts'],
     environment: 'node',
