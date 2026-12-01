@@ -14,6 +14,23 @@ export const mapViewMode = signal<MapView3>('2d');
 export const mapColorMode = signal<'indicator' | 'cluster'>('indicator');
 /** Spacemate beside the map (default on wide screens). */
 export const spacemateBeside = signal<boolean>(typeof window !== 'undefined' && window.innerWidth >= 1400);
+function stored(key: string, dflt: boolean): boolean {
+  try {
+    const v = localStorage.getItem(key);
+    return v === null ? dflt : v === '1';
+  } catch {
+    return dflt;
+  }
+}
+/** Lower data table collapsed (more room for the maps and the Spacemate). */
+export const tableHidden = signal<boolean>(typeof window !== 'undefined' && stored('smw.tableHidden', false));
+tableHidden.subscribe((v) => {
+  try {
+    localStorage.setItem('smw.tableHidden', v ? '1' : '0');
+  } catch {
+    /* ignore */
+  }
+});
 /** User-set colour domain; null = observed range. */
 export const userDomain = signal<Domain | null>(null);
 /** Buildings shaded by levels or by height (m). */

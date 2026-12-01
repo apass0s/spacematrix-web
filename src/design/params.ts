@@ -10,9 +10,31 @@ export interface DesignParams {
   gsiMinReachFsi: boolean;
   lMax: number;
   fsiMax: number;
-  typology: 'offset' | 'courtyard';
   /** Minimum setback from the street front (island boundary), m. */
   frontSetback: number;
+  /** Slicing of the footprints into blocks, for the whole island. */
+  slicing: Slicing;
+  /** Per-lot slicing overriding the island setting (lot id → setting). */
+  lotSlicing: Record<string, Slicing>;
+}
+
+/**
+ * Slicing (user request): the footprint is cut by equally spaced planes perpendicular to its long
+ * axis into n = ⌈footprint / maxArea⌉ blocks, separated by `gap` metres.
+ */
+export interface Slicing {
+  enabled: boolean;
+  /** Maximum footprint of one block (m²). */
+  maxArea: number;
+  /** Distance between blocks (m). */
+  gap: number;
+}
+
+export const DEFAULT_SLICING: Slicing = { enabled: false, maxArea: 300, gap: 4 };
+
+/** Slicing that applies to a lot: its own setting, else the island's. */
+export function slicingFor(p: Pick<DesignParams, 'slicing' | 'lotSlicing'>, lotId: string): Slicing {
+  return p.lotSlicing?.[lotId] ?? p.slicing ?? DEFAULT_SLICING;
 }
 
 export const DEFAULT_DESIGN: DesignParams = {
@@ -23,6 +45,7 @@ export const DEFAULT_DESIGN: DesignParams = {
   gsiMinReachFsi: false,
   lMax: 4,
   fsiMax: 1.8,
-  typology: 'offset',
   frontSetback: 0,
+  slicing: { ...DEFAULT_SLICING },
+  lotSlicing: {},
 };

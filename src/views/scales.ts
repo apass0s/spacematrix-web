@@ -37,6 +37,11 @@ export function gradientCss(steps = 10): string {
   return `linear-gradient(to right, ${stops.join(', ')})`;
 }
 
+/** Viridis colour stops (for drawing the legend into exported images). */
+export function viridisStops(n = 11): string[] {
+  return Array.from({ length: n }, (_, i) => interpolateViridis(i / (n - 1)));
+}
+
 /** Buildings: light = low, dark = high (82 % → 18 % lightness), drawn with a thin white outline. */
 export function greyFor(v: number, max: number): string {
   const t = max > 0 ? Math.max(0, Math.min(1, v / max)) : 0;

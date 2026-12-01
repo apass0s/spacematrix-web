@@ -16,8 +16,10 @@ import {
   proposals,
   setActive,
   setDesignParams,
+  setLotSlicing,
 } from '../store/design';
 import { downloadText } from './download';
+import { SlicingFields, slicingShort } from './SlicingFields';
 import { InfoButton } from './Info';
 
 const v = (x: number | null | undefined, d = 3) => (x === null || x === undefined ? '—' : fmt(x, d));
@@ -105,6 +107,10 @@ export function DesignPanel({ r }: { r: CleanResult }) {
     return Number.isFinite(x) ? x : d;
   };
   const ftf = heightSettings.value.floorToFloor;
+  const lotId = f?.startsWith('L') && r.lots.find((l) => l.id === f)?.islandId === islandId ? f : null;
+  const lotOwn = lotId ? (p.lotSlicing[lotId] ?? null) : null;
+  const islandLots = new Set(r.lots.filter((l) => l.islandId === islandId).map((l) => l.id));
+  const overrides = Object.entries(p.lotSlicing).filter(([id]) => islandLots.has(id));
 
   return (
     <>
@@ -236,27 +242,6 @@ export function DesignPanel({ r }: { r: CleanResult }) {
             }
           />
         </label>
-        <fieldset class="mode small">
-          <legend class="visually-hidden">{t('design.typology')}</legend>
-          <label class="inline">
-            <input
-              type="radio"
-              name="typo"
-              checked={p.typology === 'offset'}
-              onChange={() => setDesignParams({ typology: 'offset' })}
-            />{' '}
-            {t('design.offset')}
-          </label>
-          <label class="inline">
-            <input
-              type="radio"
-              name="typo"
-              checked={p.typology === 'courtyard'}
-              onChange={() => setDesignParams({ typology: 'courtyard' })}
-            />{' '}
-            {t('design.courtyard')}
-          </label>
-        </fieldset>
         <label class="param">
           <span>{t('design.setback')}</span>
           <span class="inline">
@@ -275,13 +260,85 @@ export function DesignPanel({ r }: { r: CleanResult }) {
             <span class="unit">m</span>
           </span>
         </label>
-        <button
-          class="btn primary"
-          disabled={!islandId || !nLots || !!busy.value}
-          onClick={() => islandId && generateProposal(islandId)}
-        >
-          {t('design.generate')}
-        </button>
+        <fieldset class="slicing-set">
+          <legend>
+            {t('slicing.title')} <InfoButton topic="design" />
+          </legend>
+          <p class="small muted">{t('slicing.islandNote')}</p>
+          <SlicingFields
+            value={p.slicing}
+            onChange={(s) => setDesignParams({ slicing: s })}
+            idPrefix="sl-island"
+          />
+          {lotId && islandId && (
+            <div class="lot-override">
+              <p class="small">
+                <strong>{t('slicing.lotTitle', { lot: lotId })}</strong>
+              </p>
+              <label class="inline small">
+                <input
+                  type="radio"
+                  name="lotsl"
+                  checked={!lotOwn}
+                  onChange={() => setLotSlicing(lotId, null)}
+                />
+                {t('slicing.useIsland')}
+              </label>
+              <label class="inline small">
+                <input
+                  type="radio"
+                  name="lotsl"
+                  checked={!!lotOwn}
+                  onChange={() => setLotSlicing(lotId, { ...p.slicing })}
+                />
+                {t('slicing.useOwn')}
+              </label>
+              {lotOwn && (
+                <SlicingFields value={lotOwn} onChange={(s) => setLotSlicing(lotId, s)} idPrefix="sl-lot" />
+              )}
+            </div>
+          )}
+          {!lotId && islandId && <p class="small muted">{t('slicing.pickLot')}</p>}
+          {overrides.length > 0 && (
+            <ul class="overrides small">
+              {overrides.map(([id, s]) => (
+                <li key={id}>
+                  <button class="btn small ghost" onClick={() => (focused.value = id)}>
+                    {id}
+                  </button>{' '}
+                  {slicingShort(s)}
+                  <button
+                    class="btn small ghost"
+                    onClick={() => setLotSlicing(id, null)}
+                    aria-label={t('slicing.removeOwn', { lot: id })}
+                    title={t('slicing.removeOwn', { lot: id })}
+                  >
+                    ✕
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </fieldset>
+        <div class="row">
+          <button
+            class="btn primary"
+            disabled={!islandId || !nLots || !!busy.value}
+            onClick={() => islandId && generateProposal(islandId)}
+          >
+            {t('design.generate')}
+          </button>
+          {active && (
+            <button
+              class="btn"
+              disabled={!!busy.value}
+              onClick={() => islandId && generateProposal(islandId, active.id)}
+              title={t('design.updateHelp')}
+            >
+              {t('design.update', { name: active.name })}
+            </button>
+          )}
+        </div>
         {islandId && !nLots && <p class="small muted">{t('design.noLots')}</p>}
 
         {scenario.value !== 'proposal' && proposals.value.length > 0 && (
@@ -333,7 +390,9 @@ export function DesignPanel({ r }: { r: CleanResult }) {
                   {x.params.randomize && ` · ${t('design.randomShort', { seed: x.params.seed })}`}
                   {x.params.frontSetback > 0 &&
                     ` · ${t('design.setbackShort', { m: fmt(x.params.frontSetback, 1) })}`}
-                  {x.params.typology === 'courtyard' && ` · ${t('design.courtyard')}`}
+                  {` · ${slicingShort(x.params.slicing)}`}
+                  {Object.keys(x.params.lotSlicing ?? {}).length > 0 &&
+                    ` · ${t('slicing.ownCount', { n: Object.keys(x.params.lotSlicing ?? {}).length })}`}
                 </div>
               </li>
             ))}

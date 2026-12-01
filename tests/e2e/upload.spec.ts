@@ -163,6 +163,17 @@ test('upload → correction report → accept → main map', async ({ page }) =>
   await page.getByRole('tab', { name: /Islands/ }).click();
   await page.locator('table.grid tbody tr').first().click();
   await expect(page.locator('table.grid tbody tr.selected')).toHaveCount(1);
+  await expect(page.locator('table.grid thead')).toContainText('Cluster');
+  await page.getByRole('tab', { name: /Lots/ }).click();
+  await expect(page.locator('table.grid thead')).toContainText('Lot cluster');
+  await expect(page.locator('table.grid thead')).toContainText('Island cluster');
+  // the table can be hidden and shown again
+  await page.getByRole('button', { name: /Hide table/ }).click();
+  await expect(page.locator('table.grid')).toHaveCount(0);
+  await page.getByRole('button', { name: /Show table/ }).click();
+  await expect(page.locator('table.grid tbody tr')).toHaveCount(295);
+  await page.getByRole('tab', { name: /Islands/ }).click();
+  await page.locator('table.grid tbody tr').first().click();
 
   // Spacemate: 295 lots ●, 24 islands ■, 1 fabric ▲; a lot row highlights lot → island → fabric
   await page.getByRole('radio', { name: 'Spacemate', exact: true }).click();
@@ -173,10 +184,22 @@ test('upload → correction report → accept → main map', async ({ page }) =>
   await page.locator('table.grid tbody tr').nth(2).click();
   await expect(sm).toContainText(/Highlight: lot L\d{3} → island I\d{2} → fabric/);
   await expect(sm.locator('svg polyline[stroke-width="3"]')).toHaveCount(1);
+  await expect(sm.locator('g.isolines')).toHaveCount(0); // L/OSR isolines off by default
+  // map/diagram → table: picking a lot in the Spacemate highlights its row
+  await sm.locator('svg circle[data-id="L200"]').first().dispatchEvent('click');
+  await expect(page.locator('table.grid tbody tr.selected')).toHaveCount(1);
+  await expect(page.locator('table.grid tbody tr.selected td').first()).toHaveText('L200');
   await sm.locator('.cluster-card > summary').click();
   await sm.getByRole('button', { name: 'Suggest k' }).first().click();
   await expect(sm).toContainText(/best silhouette: k = \d/);
   await sm.getByLabel('Colour 2D/3D maps by cluster').check();
+  const [ccsv] = await Promise.all([
+    page.waitForEvent('download'),
+    sm.getByRole('button', { name: 'Export clusters (CSV)' }).click(),
+  ]);
+  const clusterCsv = readFileSync((await ccsv.path())!, 'utf8').split('\n');
+  expect(clusterCsv[0]).toContain('population,cluster,n,centroid_gsi');
+  expect(clusterCsv.filter((l) => l.startsWith('lots,'))).toHaveLength(4);
   const [svg] = await Promise.all([
     page.waitForEvent('download'),
     sm.getByRole('button', { name: 'SVG', exact: true }).click(),
@@ -189,9 +212,18 @@ test('upload → correction report → accept → main map', async ({ page }) =>
   await expect(page.locator('.legend')).toContainText('k-means clusters by lot');
   await expect.poll(() => canvasCoverage(page), { timeout: 5000 }).toBeGreaterThan(0.05);
   await page.screenshot({ path: 'test-results/main-clusters.png' });
+  const [png] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('.map-wrap').first().getByRole('button', { name: 'PNG', exact: true }).click(),
+  ]);
+  expect(
+    readFileSync((await png.path())!)
+      .subarray(1, 4)
+      .toString(),
+  ).toBe('PNG');
 
   // design tool: proposal for island I01 with the defaults (GSI_max 0.6, L_max 4, FSI_max 1.8)
-  await page.getByLabel('Scenario').selectOption('proposal');
+  await page.locator('.scenario-switch').getByRole('radio', { name: 'Proposal', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Design tool' })).toBeVisible();
   await page.locator('.card.design select').selectOption('I01');
   await page.getByRole('button', { name: 'Generate proposal' }).click();
@@ -239,13 +271,22 @@ test('upload → correction report → accept → main map', async ({ page }) =>
   await expect(page.locator('section[aria-labelledby="compare-title"]')).toContainText(
     'Front setback applied to 16 lot(s)',
   );
+  await page.getByLabel('Slice buildings into blocks').first().check();
+  await page.getByLabel('Max. footprint per block').first().fill('150');
+  await page.getByRole('button', { name: /^Update Proposal 2/ }).click();
+  await expect(props).toHaveCount(3); // updated in place, no new proposal
+  await expect(props.nth(2)).toContainText('blocks ≤ 150 m², gap 4.0 m');
+  await page.getByRole('radio', { name: '3D', exact: true }).click();
+  await expect(page.locator('canvas.map3d-canvas')).toBeVisible({ timeout: 20_000 });
+  await page.screenshot({ path: 'test-results/design-sliced-3d.png' });
+  await page.getByRole('radio', { name: '2D', exact: true }).click();
   await page.screenshot({ path: 'test-results/design-panel.png' });
   await props
     .nth(2)
     .getByRole('button', { name: /Delete/ })
     .click();
   await expect(props).toHaveCount(2);
-  await page.getByLabel('Scenario').selectOption('existing');
+  await page.locator('.scenario-switch').getByRole('radio', { name: 'Existing', exact: true }).click();
 
   // project: download JSON, start over, reopen → heights kept
   await page.getByRole('button', { name: 'Project' }).click();
@@ -258,6 +299,11 @@ test('upload → correction report → accept → main map', async ({ page }) =>
   expect(Object.keys(saved.heights).length).toBe(353);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'New analysis' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Start a new analysis?');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('heading', { name: 'Fabric indicators' })).toBeVisible();
+  await page.getByRole('button', { name: 'New analysis' }).click();
+  await page.getByRole('button', { name: 'Discard and start over' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.getByRole('button', { name: 'Project' }).click();
   await page.setInputFiles('#project-file', projectPath);

@@ -147,13 +147,47 @@ function ClusterTable({ rows, excluded }: { rows: ClusterRow[]; excluded: number
   );
 }
 
+/** Cluster summary as CSV: one row per cluster and population. Membership is in the data table CSV. */
+function clustersCsv(cl: NonNullable<typeof clusters.value>): string {
+  const n = (x: number | null) =>
+    x === null || !Number.isFinite(x) ? '' : String(Math.round(x * 1e6) / 1e6);
+  const s = clusterSettings.value;
+  const head =
+    'population,cluster,n,centroid_gsi,centroid_fsi,mean_gsi,mean_fsi,mean_l,mean_osr,k,seed,normalisation,space';
+  const space = ['GSI', 'FSI', ...(s.useL ? ['L'] : []), ...(s.useOSR ? ['OSR'] : [])].join('+');
+  const rows = (pop: string, set: (typeof cl)['lots']) =>
+    set.rows.map((r) =>
+      [
+        pop,
+        r.label + 1,
+        r.n,
+        n(r.centroid.GSI),
+        n(r.centroid.FSI),
+        n(r.mean.GSI),
+        n(r.mean.FSI),
+        n(r.mean.L),
+        n(r.mean.OSR),
+        set.rows.length,
+        s.seed,
+        s.norm,
+        space,
+      ].join(','),
+    );
+  return [
+    head,
+    ...(cl.together
+      ? rows('lots+islands', cl.lots)
+      : [...rows('lots', cl.lots), ...rows('islands', cl.islands)]),
+  ].join('\n');
+}
+
 export function SpacematePanel({ r }: { r: CleanResult }) {
   const ind = indicators.value;
   const cl = clusters.value;
   const s = clusterSettings.value;
   const [showLots, setShowLots] = useState(true);
   const [showIslands, setShowIslands] = useState(true);
-  const [isolines, setIsolines] = useState(true);
+  const [isolines, setIsolines] = useState(false);
   const [colorBy, setColorBy] = useState<'cluster' | 'type'>('cluster');
   const [userYMax, setUserYMax] = useState<number | null>(null);
   const [suggest, setSuggest] = useState<Record<string, ReturnType<typeof suggestFor>>>({});
@@ -502,6 +536,15 @@ export function SpacematePanel({ r }: { r: CleanResult }) {
         </div>
         {cl && (
           <>
+            <div class="row small">
+              <button
+                class="btn small"
+                onClick={() => downloadText('clusters.csv', clustersCsv(cl), 'text/csv')}
+              >
+                {t('sm.exportClusters')}
+              </button>
+              <span class="muted">{t('sm.exportClustersNote')}</span>
+            </div>
             <h4 class="small">{cl.together ? t('sm.all') : t('entity.lots')}</h4>
             <ClusterTable rows={cl.lots.rows} excluded={cl.lots.excluded} />
             {!cl.together && (

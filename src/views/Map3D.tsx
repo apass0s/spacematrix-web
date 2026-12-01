@@ -11,6 +11,7 @@ import { t } from '../i18n';
 import type { Indicators } from '../indicators/compute';
 import type { CleanResult } from '../model/types';
 import { NET_COLOR, tipFor, type MapStyle } from './layers';
+import { SEVERITY_COLOR } from '../ui/fixText';
 
 export interface Map3DProps {
   r: CleanResult;
@@ -20,10 +21,14 @@ export interface Map3DProps {
   highlight: string[];
   bbox: BBox;
   onPick: (key: string | null, add: boolean) => void;
+  /** Fix types hidden from the Problems layer. */
+  hiddenFixTypes: string[];
+  /** Export the current view (WebGL canvas) as an image. */
+  onExport?: (canvas: HTMLCanvasElement) => void;
 }
 
 const BUILDING_COLOR = new THREE.Color('#dcd8cf');
-const SELECTED_COLOR = new THREE.Color('#2f6fd6');
+const SELECTED_COLOR = new THREE.Color('#ffd400');
 const BASE_COLOR = '#f3f1ea';
 const Z = { islands: 0, lots: 0.05, outlines: 0.12, network: 0.18, focus: 0.3 };
 
@@ -32,6 +37,25 @@ interface Indexed {
   mesh: THREE.Mesh;
   triKey: string[];
   ranges: Map<string, [number, number]>;
+}
+
+let dotTex: THREE.Texture | null = null;
+/** White disc with a dark ring; multiplied by the point colour → coloured marker with a dark outline. */
+function dotTexture(): THREE.Texture {
+  if (dotTex) return dotTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const x = c.getContext('2d')!;
+  x.beginPath();
+  x.arc(16, 16, 15, 0, Math.PI * 2);
+  x.fillStyle = '#222';
+  x.fill();
+  x.beginPath();
+  x.arc(16, 16, 12, 0, Math.PI * 2);
+  x.fillStyle = '#fff';
+  x.fill();
+  dotTex = new THREE.CanvasTexture(c);
+  return dotTex;
 }
 
 function shapesOf(mp: MPoly): THREE.Shape[] {
@@ -92,7 +116,7 @@ interface Scene3 {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   controls: OrbitControls;
-  groups: Record<'flat' | 'buildings' | 'lines' | 'focus', THREE.Group>;
+  groups: Record<'flat' | 'buildings' | 'lines' | 'focus' | 'problems', THREE.Group>;
   buildings: Indexed | null;
   flat: Indexed[];
   render: () => void;
@@ -109,7 +133,17 @@ function clearGroup(g: THREE.Group) {
   }
 }
 
-export function Map3D({ r, ind, style, visible, highlight, bbox, onPick }: Map3DProps) {
+export function Map3D({
+  r,
+  ind,
+  style,
+  visible,
+  highlight,
+  bbox,
+  onPick,
+  hiddenFixTypes,
+  onExport,
+}: Map3DProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const s3 = useRef<Scene3 | null>(null);
   const [failed, setFailed] = useState(false);
@@ -163,6 +197,7 @@ export function Map3D({ r, ind, style, visible, highlight, bbox, onPick }: Map3D
     sun.target.position.set(cx, cy, 0);
     scene.add(sun, sun.target);
     const groups = {
+      problems: new THREE.Group(),
       flat: new THREE.Group(),
       buildings: new THREE.Group(),
       lines: new THREE.Group(),
@@ -345,6 +380,42 @@ export function Map3D({ r, ind, style, visible, highlight, bbox, onPick }: Map3D
     s.render();
   }, [r, ind]);
 
+  // ---- Problems markers: round points of fixed screen size, drawn on top (never hidden by buildings)
+  useEffect(() => {
+    const s = s3.current;
+    if (!s) return;
+    clearGroup(s.groups.problems);
+    const fixes = r.fixes.filter((f) => f.at && !hiddenFixTypes.includes(f.type));
+    if (fixes.length) {
+      const pos = new Float32Array(fixes.length * 3);
+      const col = new Float32Array(fixes.length * 3);
+      fixes.forEach((f, i) => {
+        pos.set([f.at![0], f.at![1], Z.focus + 0.5], i * 3);
+        new THREE.Color(SEVERITY_COLOR[f.severity]).toArray(col, i * 3);
+      });
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      const pts = new THREE.Points(
+        g,
+        new THREE.PointsMaterial({
+          size: 11,
+          sizeAttenuation: false,
+          vertexColors: true,
+          map: dotTexture(),
+          alphaTest: 0.5,
+          depthTest: false,
+          transparent: true,
+        }),
+      );
+      pts.renderOrder = 10;
+      pts.name = 'problems';
+      pts.visible = visible.problems !== false;
+      s.groups.problems.add(pts);
+    }
+    s.render();
+  }, [r, hiddenFixTypes.join(',')]);
+
   // ---- selection highlight + visibility
   useEffect(() => {
     const s = s3.current;
@@ -366,9 +437,9 @@ export function Map3D({ r, ind, style, visible, highlight, bbox, onPick }: Map3D
         true,
         Z.focus,
       );
-      s.groups.focus.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#0057d9' })));
+      s.groups.focus.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#ffd400' })));
     }
-    for (const g of [s.groups.flat, s.groups.lines, s.groups.buildings])
+    for (const g of [s.groups.flat, s.groups.lines, s.groups.buildings, s.groups.problems])
       for (const c of g.children) c.visible = visible[c.name] !== false;
     s.render();
   }, [highlight, visible, r, ind, style.agg, style.fillFor]);
@@ -380,6 +451,20 @@ export function Map3D({ r, ind, style, visible, highlight, bbox, onPick }: Map3D
         <button class="btn" onClick={resetView}>
           {t('map3d.reset')}
         </button>
+        {onExport && (
+          <button
+            class="btn"
+            title={t('map.exportPng')}
+            onClick={() => {
+              const s = s3.current;
+              if (!s) return;
+              s.render();
+              onExport(s.renderer.domElement);
+            }}
+          >
+            PNG
+          </button>
+        )}
       </div>
       <p class="map-hint small muted">{t('map3d.hint')}</p>
       {tip && (

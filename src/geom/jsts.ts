@@ -187,17 +187,32 @@ function fromPC(m: PcMulti): MPoly {
   return out;
 }
 
+/** Snap every coordinate to the 1 mm grid (dropping repeated vertices). */
+const snapMp = (mp: MPoly): MPoly => fromPC(toPC(mp));
+
+/**
+ * polygon-clipping can fail ("Unable to complete output ring") when one operand has arbitrary float
+ * coordinates and the other lies on the grid; retry once with both operands snapped to 1 mm.
+ */
+function robust(op: (...g: PcMulti[]) => PcMulti, ...gs: MPoly[]): MPoly {
+  try {
+    return fromPC(op(...gs.map(toPC)));
+  } catch {
+    return fromPC(op(...gs.map((g) => toPC(snapMp(g)))));
+  }
+}
+
 export const intersection = (a: MPoly, b: MPoly): MPoly =>
-  a.length && b.length ? fromPC(pc.intersection(toPC(a), toPC(b))) : [];
+  a.length && b.length ? robust((x, y) => pc.intersection(x!, y!), a, b) : [];
 export const difference = (a: MPoly, b: MPoly): MPoly =>
-  !a.length ? [] : !b.length ? a : fromPC(pc.difference(toPC(a), toPC(b)));
-export const union2 = (a: MPoly, b: MPoly): MPoly => fromPC(pc.union(toPC(a), toPC(b)));
+  !a.length ? [] : !b.length ? a : robust((x, y) => pc.difference(x!, y!), a, b);
+export const union2 = (a: MPoly, b: MPoly): MPoly => robust((x, y) => pc.union(x!, y!), a, b);
 
 export function unionAll(parts: MPoly[]): MPoly {
   const ps = parts.filter((p) => p.length);
   if (!ps.length) return [];
   if (ps.length === 1) return ps[0]!;
-  return fromPC(pc.union(toPC(ps[0]!), ...ps.slice(1).map(toPC)));
+  return robust((x, ...rest) => pc.union(x!, ...rest), ...ps);
 }
 
 /** Length of boundary shared by two polygons: overlap of collinear boundary segments (tolerance 1 mm). */

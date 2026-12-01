@@ -38,6 +38,6 @@ test('report, main screen, dialogs', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeVisible();
   await audit(page, 'info dialog');
   await page.keyboard.press('Escape');
-  await page.getByLabel('Cenário').selectOption('proposal');
+  await page.locator('.scenario-switch').getByRole('radio', { name: 'Proposta', exact: true }).click();
   await audit(page, 'proposal');
 });

@@ -254,7 +254,7 @@ export function Spacemate({
           </g>
         )}
         {/* existing scenario (ghosts) and existing → proposal arrows */}
-        <g clip-path="url(#sm-plot)" class="ghosts">
+        <g clip-path="url(#sm-plot)" class="ghosts" pointer-events="none">
           {ghosts.map((p) => {
             const x = X(Math.min(1, Math.max(0, p.GSI)));
             const y = Y(Math.min(yMax, Math.max(0, p.FSI)));
@@ -298,6 +298,7 @@ export function Spacemate({
               fill="none"
               stroke="#0b0b0b"
               stroke-width={3}
+              pointer-events="none"
               stroke-linejoin="round"
             />
           )}

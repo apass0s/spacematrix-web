@@ -1119,3 +1119,83 @@ ul.about-topics li {
   margin-top: 2rem;
   text-align: center;
 }
+
+/* scenario switch: two large buttons at the left of the map bar */
+.scenario-switch {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  margin-right: 0.6rem;
+}
+.btn.scenario {
+  border: 0;
+  border-radius: 0;
+  padding: 0.45rem 1.1rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  background: var(--panel);
+}
+.btn.scenario + .btn.scenario {
+  border-left: 1px solid var(--border);
+}
+.btn.scenario.active {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+/* collapsible data table */
+.data-table.collapsed {
+  height: auto;
+  min-height: 0;
+  resize: none;
+}
+.data-table.collapsed .table-bar {
+  border-bottom: 0;
+}
+.table-bar > .btn.ghost:last-child {
+  margin-left: 0.4rem;
+}
+
+/* design tool: slicing */
+fieldset.slicing-set {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.4rem 0.6rem;
+  display: grid;
+  gap: 0.35rem;
+}
+fieldset.slicing-set legend {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.slicing {
+  display: grid;
+  gap: 0.3rem;
+}
+.lot-override {
+  border-top: 1px dashed var(--border);
+  padding-top: 0.35rem;
+  display: grid;
+  gap: 0.25rem;
+}
+ul.overrides {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* header: brand as wide as the side panel, so the scenario buttons start above the map area */
+.app-header .brand {
+  min-width: calc(340px - 1rem);
+}
+.app-header .scenario-switch {
+  margin-right: 0;
+}
+.app-header .header-actions {
+  margin-left: auto;
+}
+@media (max-width: 760px) {
+  .app-header .brand {
+    min-width: 0;
+  }
+}

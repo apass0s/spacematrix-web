@@ -1,10 +1,11 @@
 import { LANGS, lang, setLang, t, type Lang } from '../i18n';
 import { useState } from 'preact/hooks';
 import { focused, resetHeights, selectedBuildings } from '../store/analysis';
-import { resetAnalysis, result, scenario, step, type Scenario } from '../store/app';
+import { resetAnalysis, result, scenario, step } from '../store/app';
 import { ProjectDialog, SettingsDialog } from './Dialogs';
 import { resetDesign } from '../store/design';
 import { AboutDialog } from './Info';
+import { Modal } from './Modal';
 
 function newAnalysis() {
   resetAnalysis();
@@ -16,7 +17,7 @@ function newAnalysis() {
 }
 
 export function Header() {
-  const [dialog, setDialog] = useState<'project' | 'settings' | 'about' | null>(null);
+  const [dialog, setDialog] = useState<'project' | 'settings' | 'about' | 'newAnalysis' | null>(null);
   return (
     <header class="app-header">
       <div class="brand">
@@ -28,21 +29,25 @@ export function Header() {
           <div class="tagline small">{t('app.tagline')}</div>
         </div>
       </div>
+      {/* scenario: large buttons left-aligned with the map area, only on the analysis screen */}
+      {result.value && step.value === 'main' && (
+        <div class="scenario-switch" role="radiogroup" aria-label={t('header.scenario')}>
+          {(['existing', 'proposal'] as const).map((s) => (
+            <button
+              key={s}
+              role="radio"
+              aria-checked={scenario.value === s}
+              class={`btn scenario ${scenario.value === s ? 'active' : ''}`}
+              onClick={() => (scenario.value = s)}
+            >
+              {t(`header.scenario.${s}`)}
+            </button>
+          ))}
+        </div>
+      )}
       <nav class="header-actions" aria-label="main">
-        <label class="inline">
-          {t('header.scenario')}{' '}
-          <select
-            value={scenario.value}
-            onChange={(e) => (scenario.value = (e.currentTarget as HTMLSelectElement).value as Scenario)}
-          >
-            <option value="existing">{t('header.scenario.existing')}</option>
-            <option value="proposal" disabled={!result.value}>
-              {t('header.scenario.proposal')}
-            </option>
-          </select>
-        </label>
         {result.value && (
-          <button class="btn ghost" onClick={newAnalysis}>
+          <button class="btn ghost" onClick={() => setDialog('newAnalysis')}>
             {t('header.newAnalysis')}
           </button>
         )}
@@ -79,6 +84,29 @@ export function Header() {
       {dialog === 'project' && <ProjectDialog onClose={() => setDialog(null)} />}
       {dialog === 'settings' && <SettingsDialog onClose={() => setDialog(null)} />}
       {dialog === 'about' && <AboutDialog onClose={() => setDialog(null)} />}
+      {dialog === 'newAnalysis' && (
+        <Modal title={t('newAnalysis.title')} onClose={() => setDialog(null)}>
+          <p>{t('newAnalysis.body')}</p>
+          <p class="small muted">{t('newAnalysis.hint')}</p>
+          <div class="row">
+            <button class="btn" onClick={() => setDialog('project')}>
+              {t('newAnalysis.save')}
+            </button>
+            <button class="btn ghost" onClick={() => setDialog(null)}>
+              {t('newAnalysis.cancel')}
+            </button>
+            <button
+              class="btn danger"
+              onClick={() => {
+                setDialog(null);
+                newAnalysis();
+              }}
+            >
+              {t('newAnalysis.confirm')}
+            </button>
+          </div>
+        </Modal>
+      )}
     </header>
   );
 }

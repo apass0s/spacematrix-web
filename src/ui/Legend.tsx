@@ -13,7 +13,8 @@ import {
   mapViewMode,
   userDomain,
 } from '../store/mapStyle';
-import { gradientCss, greyGradientCss, legendTicks, NO_DATA } from '../views/scales';
+import { gradientCss, greyFor, greyGradientCss, legendTicks, NO_DATA, viridisStops } from '../views/scales';
+import type { LegendSpec } from './exportImage';
 
 export function Legend() {
   const ind = indicators.value;
@@ -82,4 +83,43 @@ export function Legend() {
       )}
     </div>
   );
+}
+
+/** The legend as data, for drawing it into exported images (same content as <Legend />). */
+export function legendSpec(view3d: boolean): LegendSpec | null {
+  const ind = indicators.value;
+  if (!ind) return null;
+  const f = ind.fabric;
+  const k = mapIndicator.value;
+  const v = f[k];
+  const agg = t(mapAgg.value === 'lot' ? 'legend.byLot' : 'legend.byIsland');
+  const title = `${t('entity.fabric')} — ${k}: ${v === null ? '—' : fmt(v, 2)} · N: ${f.N === null ? '—' : fmt(f.N, 3)} m/m²`;
+  const rows = (mapAgg.value === 'lot' ? clusters.value?.lots : clusters.value?.islands)?.rows ?? [];
+  const color: LegendSpec['color'] =
+    mapColorMode.value === 'cluster'
+      ? {
+          kind: 'swatches',
+          label: t('legend.clusters', { agg }),
+          items: [
+            ...rows.map((r) => ({ color: clusterColor(r.label), label: String(r.label + 1) })),
+            { color: clusterColor(undefined), label: t('legend.unclustered') },
+          ],
+        }
+      : {
+          kind: 'bar',
+          label: `${k} — ${agg}${userDomain.value ? ` (${t('legend.fixed')})` : ''}`,
+          stops: viridisStops(),
+          ticks: legendTicks(domain.value).map((x) => fmt(x, 2)),
+          noData: { color: NO_DATA, label: t('legend.noData') },
+        };
+  const gm = greyMax.value;
+  const grey = view3d
+    ? undefined
+    : {
+        label: t(greyBy.value === 'levels' ? 'legend.greyLevels' : 'legend.greyHeight'),
+        from: greyFor(0, 1),
+        to: greyFor(1, 1),
+        ticks: ['0', fmt(gm / 2, 1), fmt(gm, greyBy.value === 'levels' ? 0 : 1)],
+      };
+  return { title, color, grey };
 }

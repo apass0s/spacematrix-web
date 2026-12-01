@@ -24,7 +24,7 @@ describe('i18n', () => {
     for (const f of files) {
       const src = readFileSync(join(root, f), 'utf8');
       for (const m of src.matchAll(
-        /['"`]((?:warn|error|upload|raw|map|tip|header|role|status|app|report|summary|entity|net|layers|main|input|clean|a11y|param|heights|ind|table|tools|project|settings|modal|legend|style|map3d|sm|design|info|about|ref|severity)\.[\w.]+)['"`]/g,
+        /['"`]((?:warn|error|upload|raw|map|tip|header|role|status|app|report|summary|entity|net|layers|main|input|clean|a11y|param|heights|ind|table|tools|project|settings|modal|legend|style|map3d|sm|design|info|about|ref|severity|newAnalysis|slicing)\.[\w.]+)['"`]/g,
       ))
         used.add(m[1]!);
     }
@@ -50,6 +50,12 @@ describe('i18n', () => {
       'footprintApprox',
     ])
       expect(DICTS.en[`flag.${f}`], f).toBeTruthy();
+  });
+
+  it('no stray escape characters in any text (e.g. a backslash before an apostrophe)', () => {
+    const backslash = String.fromCharCode(92);
+    for (const d of Object.values(DICTS))
+      for (const [k, v] of Object.entries(d)) expect(v.includes(backslash), k).toBe(false);
   });
 
   it('formats numbers by language', () => {

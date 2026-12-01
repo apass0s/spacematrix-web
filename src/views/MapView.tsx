@@ -48,6 +48,10 @@ interface Built {
   bbox: BBox;
 }
 
+export const SELECT_COLOR = '#ffd400';
+const HALO_COLOR = 'rgba(20,20,20,0.75)';
+const HOVER_COLOR = '#38bdf8';
+
 function niceLength(target: number): number {
   const p = Math.pow(10, Math.floor(Math.log10(target)));
   const m = target / p;
@@ -69,6 +73,8 @@ export interface MapViewProps {
   tool?: 'pan' | 'box' | 'lasso';
   /** Area drawn with the box/lasso tool, in world coordinates. */
   onArea?: (poly: Pt[], add: boolean) => void;
+  /** Export the current view (canvas) as an image. */
+  onExport?: (canvas: HTMLCanvasElement) => void;
   label?: string;
 }
 
@@ -81,6 +87,7 @@ export function MapView({
   onPick,
   tool = 'pan',
   onArea,
+  onExport,
   label,
 }: MapViewProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -181,24 +188,30 @@ export function MapView({
     // highlight (selected) and hover
     const hl = hlRef.current;
     const hlKeys = hl === null || hl === undefined ? [] : Array.isArray(hl) ? hl : [hl];
+    // selection in yellow (as in CAD tools) over a dark halo, so it shows on any fill; hover in light blue
     for (const [b, color, wpx] of [
-      ...hlKeys.map((k) => [byKey.get(k), '#0057d9', 3] as const),
-      [hoverRef.current, '#ffb000', 3],
+      ...hlKeys.map((k) => [byKey.get(k), SELECT_COLOR, 3] as const),
+      [hoverRef.current, HOVER_COLOR, 3],
     ] as [Built | undefined | null, string, number][]) {
       if (!b || !visRef.current[b.layer.id]) continue;
-      if (b.f.kind === 'point') {
-        screen();
-        const [x, y] = toScreen(b.f.parts[0]![0]![0]!);
-        ctx.beginPath();
-        ctx.arc(x, y, (b.layer.style.radius ?? 5) + 4, 0, Math.PI * 2);
-        ctx.strokeStyle = color;
-        ctx.lineWidth = wpx;
-        ctx.stroke();
-      } else {
-        world();
-        ctx.strokeStyle = color;
-        ctx.lineWidth = wpx / tr.k;
-        ctx.stroke(b.path!);
+      for (const [c, extra] of [
+        [HALO_COLOR, 2.5],
+        [color, 0],
+      ] as const) {
+        if (b.f.kind === 'point') {
+          screen();
+          const [x, y] = toScreen(b.f.parts[0]![0]![0]!);
+          ctx.beginPath();
+          ctx.arc(x, y, (b.layer.style.radius ?? 5) + 4, 0, Math.PI * 2);
+          ctx.strokeStyle = c;
+          ctx.lineWidth = wpx + extra;
+          ctx.stroke();
+        } else {
+          world();
+          ctx.strokeStyle = c;
+          ctx.lineWidth = (wpx + extra) / tr.k;
+          ctx.stroke(b.path!);
+        }
       }
     }
     // scale bar + north arrow
@@ -455,6 +468,15 @@ export function MapView({
         <button class="btn" onClick={() => fit()}>
           {t('map.fit')}
         </button>
+        {onExport && (
+          <button
+            class="btn"
+            onClick={() => canvasRef.current && onExport(canvasRef.current)}
+            title={t('map.exportPng')}
+          >
+            PNG
+          </button>
+        )}
       </div>
       <p class="map-hint small muted">{t('map.hint')}</p>
       {tip && (
