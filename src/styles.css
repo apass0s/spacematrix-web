@@ -846,15 +846,16 @@ table.saved {
 }
 .legend {
   position: absolute;
-  right: 0.6rem;
-  bottom: 1.8rem;
+  right: 12px; /* same place and width as in the exported PNG (exportImage.ts) */
+  bottom: 12px;
+  box-sizing: border-box;
   background: rgba(255, 255, 255, 0.92);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 0.45rem 0.6rem;
   font-size: 0.78rem;
-  width: 270px;
-  max-width: calc(100% - 1.2rem);
+  width: 290px;
+  max-width: calc(100% - 24px);
   z-index: 2;
 }
 .legend-fabric {
@@ -885,11 +886,6 @@ table.saved {
     grid-template-columns: 1fr;
     grid-template-rows: 1fr 1fr;
   }
-  .legend {
-    position: static;
-    width: auto;
-    margin: 0.4rem;
-  }
 }
 
 /* ---- Phase 5: Spacemate ---- */
@@ -899,11 +895,13 @@ table.saved {
 .views.split.with-sm {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(360px, 1fr);
 }
-/* beside the Spacemate the legend sits bottom-left, above the 2D scale bar */
-.views.with-sm .legend {
-  right: auto;
+/* the legend takes the lower right corner: the hint sits under the map buttons */
+.views .map-hint {
+  top: 3.1rem;
+  bottom: auto;
   left: 0.6rem;
-  bottom: 3.4rem;
+  right: auto;
+  max-width: calc(100% - 4rem);
 }
 .sm-panel {
   display: flex;

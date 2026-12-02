@@ -113,6 +113,11 @@ test('upload → correction report → accept → main map', async ({ page }) =>
   const legend = page.locator('.legend');
   await expect(legend.locator('.legend-fabric')).toHaveText('Fabric — FSI: 0.26 · N: 0.017 m/m²');
   await expect(legend).not.toContainText('m/ha');
+  // lower right corner of the viewport, as in the exported PNG
+  const lb = (await legend.boundingBox())!;
+  const mb = (await page.locator('.map-wrap').first().boundingBox())!;
+  expect(Math.abs(mb.x + mb.width - (lb.x + lb.width) - 12)).toBeLessThanOrEqual(1);
+  expect(Math.abs(mb.y + mb.height - (lb.y + lb.height) - 12)).toBeLessThanOrEqual(1);
   await page.getByRole('radio', { name: 'GSI' }).click();
   await expect(legend).toContainText(/Fabric — GSI: 0\.13/);
   await page.getByRole('radio', { name: 'Island', exact: true }).click();
@@ -285,7 +290,7 @@ test('upload → correction report → accept → main map', async ({ page }) =>
   await maxArea.fill('');
   await maxArea.pressSequentially('150');
   await maxArea.press('Enter');
-  // specific settings for one lot of I01 (picked in the table): actual GSI 0.2 and L 9 → FSI 1.8
+  // specific settings for one lot of I01 (picked in the table): actual GSI 0.3 and L 4 → FSI 1.2
   const firstI01 = page
     .locator('table.grid tbody tr')
     .filter({ has: page.locator('td:nth-child(2)', { hasText: /^I01$/ }) })
@@ -296,9 +301,19 @@ test('upload → correction report → accept → main map', async ({ page }) =>
   await expect(lotSet).toContainText(`Selected lot: ${lotOfI01}`);
   await expect(lotSet).toContainText('This lot follows the island settings');
   await lotSet.getByLabel('Specific settings for this lot').check();
-  await lotSet.getByLabel(/^Levels \(L\)/).fill('9');
-  await lotSet.getByLabel(/^GSI/).fill('0.2');
-  await expect(lotSet.getByLabel(/^FSI/)).toHaveValue('1.8');
+  await lotSet.getByLabel(/^Levels \(L\)/).fill('4');
+  await lotSet.getByLabel(/^GSI/).fill('0.3');
+  await expect(lotSet.getByLabel(/^FSI/)).toHaveValue('1.2');
+  // slider limits come from the island settings (GSI_max 0.6, FSI_max 1.8, L_max 4, setback 4 m)
+  await expect(lotSet.getByLabel(/^GSI/)).toHaveAttribute('max', '0.6');
+  await expect(lotSet.getByLabel(/^FSI/)).toHaveAttribute('max', '1.8');
+  await expect(lotSet.getByLabel(/^Levels/)).toHaveAttribute('max', '4');
+  // setback: a number field with only a minimum (the island's)
+  const lotSetback = lotSet.getByLabel('Minimum front setback');
+  await expect(lotSetback).toHaveAttribute('type', 'number');
+  await lotSetback.fill('2');
+  await lotSetback.press('Tab');
+  await expect(lotSetback).toHaveValue('4');
   await page.getByRole('button', { name: /^Update Proposal 2/ }).click();
   await expect(props).toHaveCount(3); // updated in place, no new proposal
   await expect(props.nth(2)).toContainText('blocks ≤ 150 m², gap 4.0 m');
@@ -308,8 +323,8 @@ test('upload → correction report → accept → main map', async ({ page }) =>
     .filter({ has: page.locator('td:first-child', { hasText: new RegExp(`^${lotOfI01}$`) }) })
     .locator('td')
     .allTextContents();
-  expect(parseFloat(lotRow[7]!)).toBeCloseTo(9, 5); // L
-  expect(Math.abs(parseFloat(lotRow[5]!) / 0.2 - 1)).toBeLessThanOrEqual(0.006); // GSI
+  expect(parseFloat(lotRow[7]!)).toBeCloseTo(4, 5); // L
+  expect(Math.abs(parseFloat(lotRow[5]!) / 0.3 - 1)).toBeLessThanOrEqual(0.006); // GSI
   await page.getByRole('radio', { name: '3D', exact: true }).click();
   await expect(page.locator('canvas.map3d-canvas')).toBeVisible({ timeout: 20_000 });
   await page.screenshot({ path: 'test-results/design-sliced-3d.png' });

@@ -176,7 +176,9 @@ export function MainScreen({ r: base }: { r: CleanResult }) {
               tool={tool}
               onArea={onArea}
               onExport={(c) => exportViewPng(c, legendSpec(false), 'mapa-2d.png')}
-            />
+            >
+              <Legend view3d={false} />
+            </MapView>
           )}
           {(view === '3d' || view === 'split') && ind && (
             <Lazy3D
@@ -189,9 +191,10 @@ export function MainScreen({ r: base }: { r: CleanResult }) {
               onPick={onPick}
               hiddenFixTypes={hiddenFixTypes.value}
               onExport={(c) => exportViewPng(c, legendSpec(true), 'mapa-3d.png')}
-            />
+            >
+              <Legend view3d />
+            </Lazy3D>
           )}
-          {view !== 'spacemate' && <Legend />}
           {(view === 'spacemate' || spacemateBeside.value) && <SpacematePanel r={r} />}
         </div>
         {ind && <DataTable r={r} ind={ind} />}

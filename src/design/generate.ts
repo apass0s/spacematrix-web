@@ -241,7 +241,7 @@ export interface ProposalBuilding {
 /** Generate the proposal buildings for the lots of one island. */
 export function generate(lots: DesignLot[], p: DesignParams): ProposalBuilding[] {
   const out: ProposalBuilding[] = [];
-  const anySetback = p.frontSetback > 0 || Object.values(p.lots).some((s) => s.frontSetback > 0);
+  const anySetback = lots.some((l) => lotSetbackSlicing(p, l.id).frontSetback > 0);
   const outlines = anySetback ? blockOutlines(lots.map((l) => l.geom)) : undefined;
   for (const lot of lots) {
     const plan = planLot(lot.id, p);

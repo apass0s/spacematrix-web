@@ -12,8 +12,11 @@ import {
 } from '../../src/design/generate';
 import {
   DEFAULT_SLICING,
+  fitLot,
   forLots,
   lotDefaults,
+  lotRanges,
+  lotSetbackSlicing,
   normalizeParams,
   withFsi,
   withGsi,
@@ -48,38 +51,68 @@ describe('plan per lot (§8 steps 1–3)', () => {
     expect(planLot('L1', P({ gsiMax: 0.2, lMax: 3, fsiMax: 2 })).fsi).toBeCloseTo(0.6, 12);
   });
   it('a lot with specific settings uses its own GSI and L (FSI = GSI × L), not the island rule', () => {
-    const p = P({
-      gsiMax: 0.5,
-      lMax: 10,
-      fsiMax: 2,
-      lots: { L2: { ...lotDefaults(P({})), gsi: 0.35, L: 7 } },
-    });
+    const lot = { ...lotDefaults(P({})), gsi: 0.25, L: 7 };
+    const p = P({ gsiMax: 0.5, lMax: 10, fsiMax: 2, lots: { L2: lot } });
     expect(planLot('L1', p)).toMatchObject({ L: 4, g: 0.5, fsi: 2, specific: false });
-    const l2 = planLot('L2', p);
-    expect(l2).toMatchObject({ L: 7, g: 0.35, specific: true, limitedByLmax: false });
-    expect(l2.fsi).toBeCloseTo(2.45, 12); // may exceed the island's FSI_max: actual values, not maxima
+    expect(planLot('L2', p)).toMatchObject({
+      L: 7,
+      g: 0.25,
+      fsi: 1.75,
+      specific: true,
+      limitedByLmax: false,
+    });
   });
 });
 
-describe('lot sliders: FSI follows GSI × L', () => {
-  const s0: LotSettings = { gsi: 0.5, L: 4, frontSetback: 0, slicing: { ...DEFAULT_SLICING } };
-  it('moving GSI or L keeps the other one', () => {
-    expect(withGsi(s0, 0.3)).toMatchObject({ gsi: 0.3, L: 4 });
-    expect(withLevels(s0, 6)).toMatchObject({ gsi: 0.5, L: 6 });
-    expect(withLevels(s0, 0).L).toBe(1);
-    expect(withGsi(s0, 1.4).gsi).toBe(1);
+describe('lot sliders: FSI follows GSI × L, within the island limits', () => {
+  const s0: LotSettings = { gsi: 0.3, L: 4, frontSetback: 0, slicing: { ...DEFAULT_SLICING } };
+  const isl = P({ gsiMax: 0.6, lMax: 8, fsiMax: 2, frontSetback: 3 });
+  it('ranges come from the island settings', () => {
+    const r = lotRanges(isl);
+    expect(r.gsi).toEqual([0.01, 0.6]);
+    expect(r.L).toEqual([1, 8]);
+    expect(r.fsi).toEqual([0.01, 2]);
+    expect(lotRanges(P({ gsiMax: 0.2, lMax: 3, fsiMax: 2 })).fsi[1]).toBeCloseTo(0.6, 12);
   });
-  it('moving FSI keeps L and recomputes GSI, raising L when GSI would pass 1', () => {
-    expect(withFsi(s0, 3)).toMatchObject({ L: 4, gsi: 0.75 });
-    const hi = withFsi(s0, 5.5);
-    expect(hi.L).toBe(6);
-    expect(hi.gsi * hi.L).toBeCloseTo(5.5, 2);
-    expect(hi.gsi).toBeLessThanOrEqual(1);
+  it('moving GSI or L keeps the other one, unless FSI would pass FSI_max', () => {
+    expect(withGsi(s0, 0.4, isl)).toMatchObject({ gsi: 0.4, L: 4 });
+    expect(withGsi(s0, 0.9, isl)).toMatchObject({ gsi: 0.6, L: 3 });
+    expect(withLevels(s0, 6, isl)).toMatchObject({ gsi: 0.3, L: 6 });
+    expect(withLevels(s0, 20, isl)).toMatchObject({ gsi: 0.25, L: 8 });
+    expect(withLevels(s0, 0, isl).L).toBe(1);
+  });
+  it('moving FSI keeps L and recomputes GSI, raising L when GSI would pass GSI_max', () => {
+    expect(withFsi(s0, 1, isl)).toMatchObject({ L: 4, gsi: 0.25 });
+    expect(withFsi({ ...s0, L: 1 }, 1.5, isl)).toMatchObject({ L: 3, gsi: 0.5 });
+    const top = withFsi(s0, 99, isl);
+    expect(top.gsi * top.L).toBeCloseTo(2, 12);
+  });
+  it('every combination of slider moves stays within the limits', () => {
+    for (const p of [isl, P({ gsiMax: 0.2, lMax: 3, fsiMax: 2 }), P({ gsiMax: 1, lMax: 40, fsiMax: 0.05 })])
+      for (let g = 0; g <= 1; g += 0.07)
+        for (let L = 0; L <= 45; L += 3)
+          for (const f of [0, 0.03, 0.5, 1.7, 9]) {
+            const s = withGsi(s0, g, p);
+            for (const x of [s, withLevels(s, L, p), withFsi(withLevels(s, L, p), f, p)]) {
+              expect(x.gsi).toBeGreaterThan(0);
+              expect(x.gsi).toBeLessThanOrEqual(p.gsiMax + 1e-12);
+              expect(x.L).toBeGreaterThanOrEqual(1);
+              expect(x.L).toBeLessThanOrEqual(p.lMax);
+              expect(x.gsi * x.L).toBeLessThanOrEqual(p.fsiMax + 1e-12);
+            }
+          }
+  });
+  it('lowering an island limit limits the lots too, without changing the stored values', () => {
+    const p = { ...isl, gsiMax: 0.2, lMax: 2, lots: { L1: s0 } };
+    expect(planLot('L1', p)).toMatchObject({ g: 0.2, L: 2 });
+    expect(lotSetbackSlicing(p, 'L1').frontSetback).toBe(3);
+    expect(p.lots.L1).toEqual(s0);
+    expect(forLots(p, ['L1']).lots.L1).toEqual(fitLot(s0, p));
   });
   it('initial lot settings are what the island settings give the lot', () => {
     const d = lotDefaults(P({ gsiMax: 0.3, lMax: 10, fsiMax: 2, frontSetback: 3 }));
     expect(d.L).toBe(7);
-    expect(d.gsi).toBeCloseTo(2 / 7, 3);
+    expect(d.gsi).toBeCloseTo(2 / 7, 12);
     expect(d.frontSetback).toBe(3);
   });
 });
@@ -250,13 +283,13 @@ describe('specific lot settings in the generator', () => {
     const base = P({ gsiMax: 0.5, lMax: 6, fsiMax: 1.5 });
     const out = generate(lots, {
       ...base,
-      lots: { L2: { gsi: 0.3, L: 8, frontSetback: 0, slicing: { enabled: true, maxArea: 150, gap: 2 } } },
+      lots: { L2: { gsi: 0.3, L: 5, frontSetback: 0, slicing: { enabled: true, maxArea: 150, gap: 2 } } },
     });
     const [b1, b2] = out;
     expect(b1!.levels).toBe(3);
     expect(Math.abs(b1!.footprint / 600 - 1)).toBeLessThanOrEqual(0.005); // island: g = 1.5 / 3 = 0.5
     expect(b1!.geom).toHaveLength(1);
-    expect(b2!.levels).toBe(8);
+    expect(b2!.levels).toBe(5);
     expect(b2!.plan.specific).toBe(true);
     expect(Math.abs(b2!.footprint / 360 - 1)).toBeLessThanOrEqual(0.005); // 0.3 × 1,200
     expect(b2!.geom).toHaveLength(3); // ⌈360 / 150⌉

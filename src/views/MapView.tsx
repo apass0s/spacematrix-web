@@ -4,6 +4,7 @@ import Flatbush from 'flatbush';
 import { select } from 'd3-selection';
 import 'd3-transition';
 import { zoom as d3zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { BBox, Pt } from '../dxf/types';
 import { bboxOf, distToLine, pointInPolygon } from '../geom/ring';
@@ -75,6 +76,8 @@ export interface MapViewProps {
   onArea?: (poly: Pt[], add: boolean) => void;
   /** Export the current view (canvas) as an image. */
   onExport?: (canvas: HTMLCanvasElement) => void;
+  /** Overlay inside the viewport (legend). */
+  children?: ComponentChildren;
   label?: string;
 }
 
@@ -88,6 +91,7 @@ export function MapView({
   tool = 'pan',
   onArea,
   onExport,
+  children,
   label,
 }: MapViewProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -219,7 +223,9 @@ export function MapView({
     const len = niceLength(120 / tr.k);
     const px = len * tr.k;
     const x0 = 16;
-    const y0 = h - 20;
+    // narrow viewport: the bar goes above the legend (lower right) instead of under it
+    const lg = wrapRef.current?.querySelector<HTMLElement>('.legend');
+    const y0 = lg && x0 + px + 64 > w - lg.offsetWidth - 12 ? h - lg.offsetHeight - 44 : h - 20;
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
     ctx.fillRect(x0 - 6, y0 - 22, px + 64, 30);
     ctx.strokeStyle = '#222';
@@ -479,6 +485,7 @@ export function MapView({
         )}
       </div>
       <p class="map-hint small muted">{t('map.hint')}</p>
+      {children}
       {tip && (
         <div
           class="tooltip"

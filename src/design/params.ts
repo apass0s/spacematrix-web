@@ -49,8 +49,19 @@ export const DEFAULT_DESIGN: DesignParams = {
   lots: {},
 };
 
-/** Limits of the lot sliders. */
-export const LOT_LIMITS = { gsiMin: 0.01, gsiMax: 1, lMin: 1, lMax: 40 } as const;
+/** Smallest GSI of a lot with specific settings. */
+export const LOT_GSI_MIN = 0.01;
+
+type IslandLimits = Pick<DesignParams, 'gsiMax' | 'lMax' | 'fsiMax' | 'frontSetback'>;
+
+/** Ranges of the lot sliders, from the general island settings. */
+export function lotRanges(p: IslandLimits) {
+  return {
+    gsi: [LOT_GSI_MIN, Math.max(LOT_GSI_MIN, Math.min(p.gsiMax, p.fsiMax))],
+    L: [1, Math.max(1, Math.min(p.lMax, Math.floor(p.fsiMax / LOT_GSI_MIN + 1e-9)))],
+    fsi: [LOT_GSI_MIN, Math.max(LOT_GSI_MIN, Math.min(p.fsiMax, p.gsiMax * p.lMax))],
+  } as const;
+}
 
 export interface LotPlan {
   /** Levels. */
@@ -74,10 +85,10 @@ export function planIsland(p: Pick<DesignParams, 'gsiMax' | 'lMax' | 'fsiMax'>):
   return { L, g: g0, fsi: g0 * L, limitedByLmax: true, specific: false };
 }
 
-/** Plan of one lot: its specific settings, else the island rule. */
+/** Plan of one lot: its specific settings (within the island limits), else the island rule. */
 export function planLot(lotId: string, p: DesignParams): LotPlan {
-  const s = p.lots[lotId];
-  if (!s) return planIsland(p);
+  if (!p.lots[lotId]) return planIsland(p);
+  const s = fitLot(p.lots[lotId], p);
   return { L: s.L, g: s.gsi, fsi: s.gsi * s.L, limitedByLmax: false, specific: true };
 }
 
@@ -86,17 +97,15 @@ export function lotSetbackSlicing(
   p: DesignParams,
   lotId: string,
 ): { frontSetback: number; slicing: Slicing } {
-  const s = p.lots[lotId];
-  return s
-    ? { frontSetback: s.frontSetback, slicing: s.slicing }
-    : { frontSetback: p.frontSetback, slicing: p.slicing };
+  const s = p.lots[lotId] ? fitLot(p.lots[lotId], p) : p;
+  return { frontSetback: s.frontSetback, slicing: s.slicing };
 }
 
 /** Initial specific settings of a lot: what the island settings give it. */
 export function lotDefaults(p: DesignParams): LotSettings {
   const pl = planIsland(p);
   return {
-    gsi: Math.round(Math.min(LOT_LIMITS.gsiMax, Math.max(LOT_LIMITS.gsiMin, pl.g || p.gsiMax)) * 1000) / 1000,
+    gsi: Math.max(LOT_GSI_MIN, pl.g || p.gsiMax),
     L: Math.max(1, pl.L || 1),
     frontSetback: p.frontSetback,
     slicing: { ...p.slicing },
@@ -105,23 +114,38 @@ export function lotDefaults(p: DesignParams): LotSettings {
 
 // ------------------------------------------------- coupled lot sliders (FSI = GSI × L)
 
-const r3 = (x: number) => Math.round(x * 1000) / 1000;
-const clampG = (g: number) => Math.min(LOT_LIMITS.gsiMax, Math.max(LOT_LIMITS.gsiMin, g));
-const clampL = (L: number) => Math.min(LOT_LIMITS.lMax, Math.max(LOT_LIMITS.lMin, Math.round(L)));
+const clamp = (x: number, [lo, hi]: readonly [number, number]) => Math.min(hi, Math.max(lo, x));
 
-/** Moving GSI keeps L (FSI follows). */
-export function withGsi(s: LotSettings, gsi: number): LotSettings {
-  return { ...s, gsi: r3(clampG(gsi)) };
+/**
+ * Lot settings within the island limits: GSI ≤ GSI_max, L ≤ L_max, FSI ≤ FSI_max (GSI is trimmed),
+ * setback ≥ the island minimum. Applied where the settings are used, not to the stored values, so
+ * a limit being typed ("1" on the way to "1.8") does not destroy them.
+ */
+export function fitLot(s: LotSettings, p: IslandLimits): LotSettings {
+  const r = lotRanges(p);
+  const L = clamp(Math.round(s.L), r.L);
+  const gsi = Math.min(clamp(s.gsi, r.gsi), p.fsiMax / L);
+  return { ...s, L, gsi, frontSetback: Math.max(s.frontSetback, p.frontSetback) };
 }
-/** Moving L keeps GSI (FSI follows). */
-export function withLevels(s: LotSettings, L: number): LotSettings {
-  return { ...s, L: clampL(L) };
+
+/** Moving GSI keeps L (FSI follows); L is lowered only when FSI would pass FSI_max. */
+export function withGsi(s: LotSettings, gsi: number, p: IslandLimits): LotSettings {
+  const r = lotRanges(p);
+  const g = clamp(gsi, r.gsi);
+  return fitLot({ ...s, gsi: g, L: Math.min(s.L, Math.max(1, Math.floor(p.fsiMax / g + 1e-9))) }, p);
 }
-/** Moving FSI keeps L and sets GSI = FSI / L, raising L when GSI would pass 1. */
-export function withFsi(s: LotSettings, fsi: number): LotSettings {
-  const f = Math.max(LOT_LIMITS.gsiMin, fsi);
-  const L = clampL(Math.max(s.L, Math.ceil(f / LOT_LIMITS.gsiMax - 1e-9)));
-  return { ...s, L, gsi: r3(clampG(f / L)) };
+/** Moving L keeps GSI (FSI follows); GSI is lowered only when FSI would pass FSI_max. */
+export function withLevels(s: LotSettings, L: number, p: IslandLimits): LotSettings {
+  return fitLot({ ...s, L }, p);
+}
+/** Moving FSI keeps L and sets GSI = FSI / L; L changes only when GSI would leave its range. */
+export function withFsi(s: LotSettings, fsi: number, p: IslandLimits): LotSettings {
+  const r = lotRanges(p);
+  const f = clamp(fsi, r.fsi);
+  const lo = Math.ceil(f / r.gsi[1] - 1e-9);
+  const hi = Math.max(1, Math.floor(f / r.gsi[0] + 1e-9));
+  const L = clamp(Math.min(hi, Math.max(lo, s.L)), r.L);
+  return fitLot({ ...s, L, gsi: f / L }, p);
 }
 
 // ------------------------------------------------- migration of saved projects
@@ -143,9 +167,9 @@ export function normalizeParams(raw: unknown): DesignParams {
   return p;
 }
 
-/** Keep only the specific settings of the given lots (a proposal stores those of its island). */
+/** Keep only the specific settings of the given lots, within the island limits (a proposal stores those of its island). */
 export function forLots(p: DesignParams, ids: Iterable<string>): DesignParams {
   const lots: Record<string, LotSettings> = {};
-  for (const id of ids) if (p.lots[id]) lots[id] = p.lots[id];
+  for (const id of ids) if (p.lots[id]) lots[id] = fitLot(p.lots[id], p);
   return { ...p, lots };
 }

@@ -9,8 +9,9 @@ import { baseIndicators, focused, heightSettings, indicators } from '../store/an
 import { busy, scenario } from '../store/app';
 import { useEffect, useRef } from 'preact/hooks';
 import {
-  LOT_LIMITS,
+  fitLot,
   lotDefaults,
+  lotRanges,
   planIsland,
   withFsi,
   withGsi,
@@ -139,7 +140,17 @@ function Slider({
   );
 }
 
-function SetbackField({ value, onChange, id }: { value: number; onChange: (v: number) => void; id: string }) {
+function SetbackField({
+  value,
+  onChange,
+  id,
+  min = 0,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  id: string;
+  min?: number;
+}) {
   return (
     <label class="param" for={id}>
       <span>{t('design.setback')}</span>
@@ -147,7 +158,7 @@ function SetbackField({ value, onChange, id }: { value: number; onChange: (v: nu
         <NumberField
           id={id}
           class="num-in"
-          min={0}
+          min={min}
           step={0.5}
           value={value}
           onChange={(v) => v !== null && onChange(v)}
@@ -163,7 +174,8 @@ const lotShort = (s: LotSettings) =>
 
 /** Specific settings of the selected lot (nested under the island settings). */
 function LotPanel({ lotId, p }: { lotId: string; p: DesignParams }) {
-  const own = p.lots[lotId] ?? null;
+  const own = p.lots[lotId] ? fitLot(p.lots[lotId], p) : null;
+  const range = lotRanges(p);
   const isl = planIsland(p);
   const set = (s: LotSettings) => setLotSettings(lotId, s);
   return (
@@ -189,31 +201,32 @@ function LotPanel({ lotId, p }: { lotId: string; p: DesignParams }) {
             label="GSI"
             value={own.gsi}
             shown={fmt(own.gsi, 2)}
-            min={LOT_LIMITS.gsiMin}
-            max={LOT_LIMITS.gsiMax}
+            min={range.gsi[0]}
+            max={range.gsi[1]}
             step={0.01}
-            onInput={(v) => set(withGsi(own, v))}
+            onInput={(v) => set(withGsi(own, v, p))}
           />
           <Slider
             label="FSI"
             value={own.gsi * own.L}
             shown={fmt(own.gsi * own.L, 2)}
-            min={0}
-            max={10}
-            step={0.05}
-            onInput={(v) => set(withFsi(own, v))}
+            min={range.fsi[0]}
+            max={range.fsi[1]}
+            step={0.01}
+            onInput={(v) => set(withFsi(own, v, p))}
           />
           <Slider
             label={t('design.levels')}
             value={own.L}
             shown={String(own.L)}
-            min={LOT_LIMITS.lMin}
-            max={LOT_LIMITS.lMax}
+            min={range.L[0]}
+            max={range.L[1]}
             step={1}
-            onInput={(v) => set(withLevels(own, v))}
+            onInput={(v) => set(withLevels(own, v, p))}
           />
           <SetbackField
             id="lot-setback"
+            min={p.frontSetback}
             value={own.frontSetback}
             onChange={(v) => set({ ...own, frontSetback: v })}
           />
@@ -347,7 +360,7 @@ export function DesignPanel({ r }: { r: CleanResult }) {
                     <button class="btn small ghost" onClick={() => (focused.value = id)}>
                       {id}
                     </button>{' '}
-                    {lotShort(p.lots[id]!)}
+                    {lotShort(fitLot(p.lots[id]!, p))}
                     <button
                       class="btn small ghost"
                       onClick={() => setLotSettings(id, null)}

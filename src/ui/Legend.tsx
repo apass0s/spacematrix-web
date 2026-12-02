@@ -3,20 +3,12 @@
 import { fmt, t } from '../i18n';
 import { indicators } from '../store/analysis';
 import { clusterColor, clusters } from '../store/clusters';
-import {
-  domain,
-  greyBy,
-  greyMax,
-  mapAgg,
-  mapColorMode,
-  mapIndicator,
-  mapViewMode,
-  userDomain,
-} from '../store/mapStyle';
+import { domain, greyBy, greyMax, mapAgg, mapColorMode, mapIndicator, userDomain } from '../store/mapStyle';
 import { gradientCss, greyFor, greyGradientCss, legendTicks, NO_DATA, viridisStops } from '../views/scales';
 import type { LegendSpec } from './exportImage';
 
-export function Legend() {
+/** One per viewport (2D or 3D), at the lower right like in the exported PNG. */
+export function Legend({ view3d }: { view3d: boolean }) {
   const ind = indicators.value;
   if (!ind) return null;
   const f = ind.fabric;
@@ -68,7 +60,7 @@ export function Legend() {
         </div>
       )}
       {/* buildings are one neutral colour in 3D: the grey key only applies to the 2D map */}
-      {mapViewMode.value !== '3d' && (
+      {!view3d && (
         <div class="legend-item">
           <span class="legend-label">
             {t(greyBy.value === 'levels' ? 'legend.greyLevels' : 'legend.greyHeight')}

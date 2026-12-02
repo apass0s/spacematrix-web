@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { BBox, Pt } from '../dxf/types';
 import type { MPoly } from '../geom/jsts';
@@ -25,11 +26,20 @@ export interface Map3DProps {
   hiddenFixTypes: string[];
   /** Export the current view (WebGL canvas) as an image. */
   onExport?: (canvas: HTMLCanvasElement) => void;
+  /** Overlay inside the viewport (legend). */
+  children?: ComponentChildren;
 }
 
 const BUILDING_COLOR = new THREE.Color('#dcd8cf');
 const SELECTED_COLOR = new THREE.Color('#ffd400');
 const BASE_COLOR = '#f3f1ea';
+/**
+ * The ground layers are (almost) coplanar: from far away the depth buffer cannot tell them apart and they
+ * flicker (z-fighting). So they ignore depth and are painted in a fixed order, before the buildings, which
+ * then cover them. (The camera never goes below the ground.)
+ */
+const GROUND = { depthTest: false, depthWrite: false } as const;
+const ORDER = { flat: 0, lines: 1, focus: 2, buildings: 3, problems: 4 } as const;
 const Z = { islands: 0, lots: 0.05, outlines: 0.12, network: 0.18, focus: 0.3 };
 
 /** A feature-indexed mesh: triangle → feature key, and vertex range per feature (for colouring). */
@@ -143,6 +153,7 @@ export function Map3D({
   onPick,
   hiddenFixTypes,
   onExport,
+  children,
 }: Map3DProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const s3 = useRef<Scene3 | null>(null);
@@ -203,8 +214,19 @@ export function Map3D({
       lines: new THREE.Group(),
       focus: new THREE.Group(),
     };
-    Object.values(groups).forEach((g) => scene.add(g));
-    const render = () => renderer.render(scene, camera);
+    for (const k of Object.keys(groups) as (keyof typeof groups)[]) {
+      groups[k].renderOrder = ORDER[k];
+      scene.add(groups[k]);
+    }
+    const render = () => {
+      // near plane proportional to the viewing distance: better depth precision between buildings
+      const near = Math.max(0.5, camera.position.distanceTo(controls.target) / 200);
+      if (Math.abs(near / camera.near - 1) > 0.05) {
+        camera.near = near;
+        camera.updateProjectionMatrix();
+      }
+      renderer.render(scene, camera);
+    };
     s3.current = { renderer, scene, camera, controls, groups, buildings: null, flat: [], render };
     controls.addEventListener('change', render);
     const ro = new ResizeObserver(() => {
@@ -285,9 +307,7 @@ export function Map3D({
       new THREE.MeshBasicMaterial({
         vertexColors: true,
         side: THREE.DoubleSide,
-        polygonOffset: true,
-        polygonOffsetFactor: 1,
-        polygonOffsetUnits: 1,
+        ...GROUND,
       });
     const colorOf = (css: string) => new THREE.Color(css);
     const islands = indexedMesh(
@@ -313,6 +333,7 @@ export function Map3D({
     if (lots) {
       lots.mesh.position.z = Z.lots;
       lots.mesh.name = 'lots';
+      lots.mesh.renderOrder = 1; // over the islands
       s.groups.flat.add(lots.mesh);
       s.flat.push(lots);
     }
@@ -329,7 +350,7 @@ export function Map3D({
         true,
         Z.outlines,
       ),
-      new THREE.LineBasicMaterial({ color: '#4a463b' }),
+      new THREE.LineBasicMaterial({ color: '#4a463b', ...GROUND }),
     );
     lotLines.name = 'lots';
     const net = (kind: 'internal' | 'dangle' | 'external') => {
@@ -341,11 +362,12 @@ export function Map3D({
       const line = new THREE.LineSegments(
         g,
         kind === 'external'
-          ? new THREE.LineDashedMaterial({ color: NET_COLOR.external, dashSize: 6, gapSize: 4 })
-          : new THREE.LineBasicMaterial({ color: NET_COLOR[kind] }),
+          ? new THREE.LineDashedMaterial({ color: NET_COLOR.external, dashSize: 6, gapSize: 4, ...GROUND })
+          : new THREE.LineBasicMaterial({ color: NET_COLOR[kind], ...GROUND }),
       );
       if (kind === 'external') line.computeLineDistances();
       line.name = 'network';
+      line.renderOrder = 1; // over the lot outlines
       return line;
     };
     s.groups.lines.add(lotLines, net('internal'), net('dangle'), net('external'));
@@ -437,7 +459,9 @@ export function Map3D({
         true,
         Z.focus,
       );
-      s.groups.focus.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#ffd400' })));
+      s.groups.focus.add(
+        new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#ffd400', ...GROUND })),
+      );
     }
     for (const g of [s.groups.flat, s.groups.lines, s.groups.buildings, s.groups.problems])
       for (const c of g.children) c.visible = visible[c.name] !== false;
@@ -467,6 +491,7 @@ export function Map3D({
         )}
       </div>
       <p class="map-hint small muted">{t('map3d.hint')}</p>
+      {children}
       {tip && (
         <div class="tooltip" style={{ left: tip.x + 14, top: tip.y + 14 }} role="tooltip">
           {tip.lines.map((l, i) => (i === 0 ? <strong key={i}>{l}</strong> : <div key={i}>{l}</div>))}
