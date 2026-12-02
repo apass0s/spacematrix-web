@@ -11,6 +11,7 @@ import {
   type HeightSettings,
 } from '../indicators/compute';
 import { applyProposals } from '../design/scenario';
+import { importHeightsCsv } from '../io/heightsCsv';
 import { result, scenario } from './app';
 import { activeProposals, proposals } from './design';
 
@@ -55,6 +56,14 @@ export const redo = () => sync(history.redo());
 export function resetHeights(h: Heights = {}) {
   history.reset(h);
   sync(history.heights);
+}
+
+/** Heights file of the example data, applied when the corrections are accepted (building ids are final then). */
+export const pendingHeights = signal<string | null>(null);
+export function applyPendingHeights() {
+  if (pendingHeights.value && result.value)
+    applyMany(importHeightsCsv(pendingHeights.value, result.value).items);
+  pendingHeights.value = null;
 }
 
 /** Selected buildings (height editing). */

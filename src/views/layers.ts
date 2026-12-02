@@ -35,7 +35,7 @@ export function islandTip(r: CleanResult, ind: Indicators | null | undefined, id
   return [
     `${t('entity.island')} ${s.id}`,
     `${t('tip.area')}: ${fmt(s.area, 1)} m²`,
-    `${t('entity.lots')}: ${s.lotIds.length} · ${t('entity.buildings')}: ${s.buildingIds.length}`,
+    `${t('entity.lots')}: ${s.lotIds.length} · ${t('entity.buildings')}: ${i?.n ?? s.buildingIds.length}`,
     ...indLines(i),
     ...(i && i.T !== null ? [`T ${fmt(i.T, 3)}`] : []),
   ];
@@ -47,7 +47,7 @@ export function lotTip(r: CleanResult, ind: Indicators | null | undefined, id: s
   return [
     `${t('entity.lot')} ${l.id}`,
     `${t('tip.area')}: ${fmt(l.area, 1)} m²`,
-    `${t('entity.island')}: ${l.islandId ?? '—'} · ${t('entity.buildings')}: ${l.buildingIds.length}`,
+    `${t('entity.island')}: ${l.islandId ?? '—'} · ${t('entity.buildings')}: ${ind?.lots.get(id)?.n ?? l.buildingIds.length}`,
     ...indLines(ind?.lots.get(l.id)),
     ...l.flags.map((f) => t(`flag.${f}`)),
   ];
@@ -57,6 +57,12 @@ export function buildingTip(r: CleanResult, ind: Indicators | null | undefined, 
   const b = r.buildings.find((x) => x.id === id);
   if (!b) return [];
   const lv = ind?.buildings.get(id);
+  if (lv?.courtyard)
+    return [
+      `${t('entity.courtyard')} ${b.id}`,
+      `${t('tip.area')}: ${fmt(b.footprint, 1)} m²`,
+      `${t('entity.lot')}: ${b.lotId ?? '—'} · ${t('entity.island')}: ${b.islandId ?? '—'}`,
+    ];
   return [
     `${t('entity.building')} ${b.id}`,
     `${t('tip.footprint')}: ${fmt(b.footprint, 1)} m²`,
@@ -108,6 +114,16 @@ export function resultLayers(
       lv && style ? greyFor(style.greyBy === 'levels' ? lv.levels : lv.height, style.greyMax) : undefined;
     // proposal buildings (design tool) get a green outline
     const proposal = b.flags.includes('proposal');
+    // (the report has no heights yet: every inner outline is a courtyard there)
+    // a courtyard shows what is under it, but can still be selected (to change its height)
+    if (lv ? lv.courtyard : b.flags.includes('insideBuilding'))
+      return {
+        key: b.id,
+        kind: 'poly',
+        parts: b.geom,
+        fill: 'rgba(0,0,0,0)',
+        tip: () => buildingTip(r, ind, b.id),
+      };
     return {
       key: b.id,
       kind: 'poly',

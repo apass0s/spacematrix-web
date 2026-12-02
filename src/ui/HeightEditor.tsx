@@ -45,7 +45,10 @@ export function HeightEditor({ r }: { r: CleanResult }) {
   const valid = Number.isFinite(num) && num >= 0;
   const belowFloor = mode === 'height' && valid && num > 0 && num < s.floorToFloor;
   const byId = useMemo(() => new Map(r.buildings.map((b) => [b.id, b])), [r]);
-  const unset = r.buildings.filter((b) => !heights.value[b.id]).map((b) => b.id);
+  // courtyards need no height: giving them one would turn them into buildings
+  const unset = r.buildings
+    .filter((b) => !heights.value[b.id] && !ind?.buildings.get(b.id)?.courtyard)
+    .map((b) => b.id);
 
   // lots / islands of the current context: the focused one, else those of the selection
   const lotIds = focused.value?.startsWith('L')
@@ -164,7 +167,12 @@ export function HeightEditor({ r }: { r: CleanResult }) {
           })}
         </p>
       )}
-      {single && (
+      {single?.courtyard && (
+        <p class="small muted">
+          {sel[0]}: {t('heights.courtyard')}
+        </p>
+      )}
+      {single && !single.courtyard && (
         <p class="small muted">
           {sel[0]}: {fmt(single.levels, 0)} {t('heights.levelsShort')} · {fmt(single.height, 1)} m · F{' '}
           {fmt(single.gfa, 1)} m²{!single.set && ` · ${t('flag.heightNotProvided')}`}

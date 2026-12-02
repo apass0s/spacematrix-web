@@ -381,16 +381,18 @@ export function Map3D({
     clearGroup(s.groups.buildings);
     const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
     const idx = indexedMesh(
-      r.buildings.map((b) => {
-        const h = Math.max(0.2, ind.buildings.get(b.id)?.height ?? 0);
-        return {
-          key: b.id,
-          geoms: shapesOf(b.geom).map(
-            (sh) => new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 1 }),
-          ),
-          color: BUILDING_COLOR,
-        };
-      }),
+      r.buildings
+        .filter((b) => !ind.buildings.get(b.id)?.courtyard)
+        .map((b) => {
+          const h = Math.max(0.2, ind.buildings.get(b.id)?.height ?? 0);
+          return {
+            key: b.id,
+            geoms: shapesOf(b.geom).map(
+              (sh) => new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 1 }),
+            ),
+            color: BUILDING_COLOR,
+          };
+        }),
       material,
     );
     s.buildings = idx;

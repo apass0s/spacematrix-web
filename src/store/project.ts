@@ -6,6 +6,7 @@ import {
   heightSettings,
   resetHeights,
   heights,
+  pendingHeights,
   selectedBuildings,
   focused,
   setHeightSettings,
@@ -72,6 +73,7 @@ export async function openProjectText(text: string) {
     excludedLayers.value = p.excludedLayers;
     setHeightSettings(p.heightSettings);
     resetHeights(p.heights);
+    pendingHeights.value = null;
     proposals.value = p.proposals;
     activeProposals.value = p.activeProposals;
     selectedBuildings.value = [];

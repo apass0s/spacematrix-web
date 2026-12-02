@@ -1,5 +1,6 @@
 // Heights CSV (PROMPT §6): columns id, cx, cy, altura, pavimentos (world coordinates).
-// Import matches by id first, then by nearest centroid within a tolerance.
+// Import matches by id first, then by nearest centroid within a tolerance. A building and its courtyard
+// can share a centroid: the row with height 0 then goes to the inner outline, the other to the building.
 import type { Pt } from '../dxf/types';
 import { centroid } from '../geom/ring';
 import type { HeightEntry, Indicators } from '../indicators/compute';
@@ -54,7 +55,13 @@ export function importHeightsCsv(text: string, r: CleanResult, tol = 1): ImportR
   const iH = col('altura', 'height', 'h');
   const iL = col('pavimentos', 'levels', 'niveis', 'níveis', 'floors');
   const ids = new Set(r.buildings.map((b) => b.id));
-  const cents: [string, Pt][] = r.buildings.map((b) => [b.id, centroid(b.geom)]);
+  // a building with holes is also matched by the centroid of its outer outline (what CAD reports for it)
+  const cents = r.buildings.flatMap((b): { id: string; p: Pt; inner: boolean }[] => {
+    const inner = b.flags.includes('insideBuilding');
+    const at = [b.geom, ...(b.geom.some((q) => q.length > 1) ? [b.geom.map((q) => [q[0]!])] : [])];
+    return at.map((g) => ({ id: b.id, p: centroid(g), inner }));
+  });
+  const SAME = 0.05; // centroids this close are the same point
   for (const line of lines.slice(1)) {
     const c = line.split(sep);
     const h = iH >= 0 ? num(c[iH]) : null;
@@ -80,15 +87,12 @@ export function importHeightsCsv(text: string, r: CleanResult, tol = 1): ImportR
     }
     const lx = x - r.origin[0];
     const ly = y - r.origin[1];
-    let best: string | null = null;
-    let bd = tol;
-    for (const [bid, p] of cents) {
-      const d = Math.hypot(p[0] - lx, p[1] - ly);
-      if (d <= bd) {
-        bd = d;
-        best = bid;
-      }
-    }
+    const near = cents
+      .map((c) => ({ ...c, d: Math.hypot(c.p[0] - lx, c.p[1] - ly) }))
+      .filter((c) => c.d <= tol)
+      .sort((a, b) => a.d - b.d);
+    const tied = near.filter((c) => c.d <= near[0]!.d + SAME);
+    const best = (tied.find((c) => c.inner === (entry.value === 0)) ?? tied[0])?.id;
     if (best) {
       out.items.push([best, entry]);
       out.byCentroid++;

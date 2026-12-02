@@ -10,6 +10,8 @@ Análise da densidade de tecidos urbanos no navegador, segundo o método **Space
 
 ## Como usar
 
+**Sem arquivos à mão?** Na tela inicial, **Testar com dados de exemplo** abre uma amostra inspirada no Benfica (Fortaleza), no entorno do instituto de arquitetura da UFC, com alturas e alguns erros de desenho propositais. As vias seguem o OpenStreetMap (© colaboradores do OpenStreetMap, [ODbL](https://www.openstreetmap.org/copyright)); lotes, edificações e alturas são inventados. Os arquivos também podem ser baixados; são gerados por `node scripts/make-demo.mjs`.
+
 1. **Carregue os quatro DXF** (arraste os quatro de uma vez ou escolha cada um): edificações, lotes, vias externas e vias internas. Os arquivos são reconhecidos pelo nome (`edif…`, `lote…`, `extern…`, `intern…`/`vias…`); se não forem, escolha a função de cada um. Ajuste a unidade se o cabeçalho do DXF estiver errado.
 2. **Relatório de correções:** confira o que foi corrigido (lista, camada "Problemas" no mapa, JSON/CSV). Se precisar, mude as tolerâncias e reexecute. Clique em **Aceitar e analisar**.
 3. **Alturas:** selecione edificações (clique, Shift/Ctrl+clique, retângulo, laço, "todas do lote/ilha", "sem altura") e informe a **altura (m)** ou o **nº de pavimentos**. Desfazer/refazer com Ctrl+Z / Ctrl+Y. Também é possível importar/exportar um CSV `id, cx, cy, altura, pavimentos`.
@@ -21,12 +23,12 @@ Os botões **ⓘ** explicam cada indicador e recurso, com as páginas do livro.
 
 ## Convenções dos arquivos DXF
 
-| Arquivo       | Conteúdo esperado                                                                                                                                                               |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Edificações   | Projeções como `HATCH` (contornos de polilinha ou de arestas: linhas, arcos, elipses, splines) ou polilinhas fechadas. Contornos internos (pátios) viram furos por pertinência. |
-| Lotes         | Idem.                                                                                                                                                                           |
-| Vias externas | O **contorno do tecido** no **eixo** das vias que o delimitam: uma polilinha fechada (aceita-se "não fechada" com o primeiro vértice igual ao último).                          |
-| Vias internas | **Eixos** das vias internas: `LINE`, `LWPOLYLINE`, `POLYLINE`, `ARC`, `SPLINE`.                                                                                                 |
+| Arquivo       | Conteúdo esperado                                                                                                                                                                                                                                                                        |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Edificações   | Projeções como `HATCH` (contornos de polilinha ou de arestas: linhas, arcos, elipses, splines) ou polilinhas fechadas. Pátios: contorno interno de um `HATCH`, ou polilinha fechada dentro de outra edificação **sem altura ou com altura 0** (com altura acima de 0, é uma edificação). |
+| Lotes         | Idem.                                                                                                                                                                                                                                                                                    |
+| Vias externas | O **contorno do tecido** no **eixo** das vias que o delimitam: uma polilinha fechada (aceita-se "não fechada" com o primeiro vértice igual ao último).                                                                                                                                   |
+| Vias internas | **Eixos** das vias internas: `LINE`, `LWPOLYLINE`, `POLYLINE`, `ARC`, `SPLINE`.                                                                                                                                                                                                          |
 
 - DXF ASCII (não binário). Blocos (`INSERT`) são expandidos; se houver mais de uma camada, aparece um filtro de camadas.
 - **Unidades:** se `$INSUNITS` estiver ausente, ou se as coordenadas parecerem UTM em metros mas o cabeçalho disser outra coisa, a ferramenta usa metros e avisa. Há um seletor de unidade por arquivo (m, cm, mm, ft, in).

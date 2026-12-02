@@ -1,6 +1,12 @@
 import { LANGS, lang, setLang, t, type Lang } from '../i18n';
 import { useState } from 'preact/hooks';
-import { focused, resetHeights, selectedBuildings } from '../store/analysis';
+import {
+  applyPendingHeights,
+  focused,
+  pendingHeights,
+  resetHeights,
+  selectedBuildings,
+} from '../store/analysis';
 import { resetAnalysis, result, scenario, step } from '../store/app';
 import { ProjectDialog, SettingsDialog } from './Dialogs';
 import { resetDesign } from '../store/design';
@@ -10,6 +16,7 @@ import { Modal } from './Modal';
 function newAnalysis() {
   resetAnalysis();
   resetHeights();
+  pendingHeights.value = null;
   resetDesign();
   scenario.value = 'existing';
   selectedBuildings.value = [];
@@ -55,7 +62,10 @@ export function Header() {
           class={`btn ${step.value === 'report' ? 'active' : 'ghost'}`}
           disabled={!result.value}
           aria-pressed={step.value === 'report'}
-          onClick={() => (step.value = step.value === 'report' ? 'main' : 'report')}
+          onClick={() => {
+            if (step.value === 'report') applyPendingHeights();
+            step.value = step.value === 'report' ? 'main' : 'report';
+          }}
         >
           {t('header.corrections')}
         </button>

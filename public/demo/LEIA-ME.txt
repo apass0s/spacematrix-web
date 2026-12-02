@@ -1,0 +1,15 @@
+Spacematrix Web: dados de exemplo / example data
+https://apass0s.github.io/spacematrix-web/
+
+PT  Amostra inspirada no Benfica (Fortaleza, CE), no entorno do instituto de arquitetura da UFC.
+    Vias simplificadas do OpenStreetMap; lotes, edificações e alturas são INVENTADOS.
+    Carregue os quatro DXF, aceite as correções e importe alturas.csv em "Alturas". Há erros de desenho
+    propositais. Coordenadas aproximadas em SIRGAS 2000 / UTM 24S (EPSG:31984), em metros.
+    Os pátios são contornos fechados dentro das edificações, sem altura ou com altura 0.
+EN  Sample inspired by Benfica (Fortaleza, Brazil), around the UFC architecture institute.
+    Streets simplified from OpenStreetMap; lots, buildings and heights are INVENTED.
+    Load the four DXF files, accept the corrections and import alturas.csv under "Heights". It has
+    deliberate drawing errors. Approximate coordinates in SIRGAS 2000 / UTM 24S (EPSG:31984), in metres.
+    Courtyards are closed outlines inside the buildings, without a height or with height 0.
+
+Vias / streets: © OpenStreetMap contributors, ODbL 1.0 - https://www.openstreetmap.org/copyright

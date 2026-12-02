@@ -283,6 +283,11 @@ select {
   margin-top: 1rem;
 }
 
+.example {
+  margin-top: 1.25rem;
+  background: #fff;
+}
+
 /* workspace */
 .workspace {
   flex: 1;

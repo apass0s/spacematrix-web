@@ -195,7 +195,10 @@ export function candidatePairs(feats: PFeat[], pad = TOUCH_EPS): [number, number
   return pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 }
 
-/** Step 3b: duplicates (IoU) and nested same-kind polygons (treated as holes of the container). */
+/**
+ * Step 3b: duplicates (IoU) and nested same-kind polygons. A nested polygon is cut out of its container
+ * and kept as its own feature. A nested building is flagged: it is a courtyard unless it has a height (computeIndicators).
+ */
 export function removeDuplicatesAndNested(
   feats: PFeat[],
   target: Target,
@@ -203,6 +206,7 @@ export function removeDuplicatesAndNested(
   rep: Report,
 ): PFeat[] {
   const removed = new Set<number>();
+  const containers = new Map<number, number[]>(); // nested → containers
   for (const [i, j] of candidatePairs(feats, 0)) {
     if (removed.has(i) || removed.has(j)) continue;
     const a = feats[i]!;
@@ -243,7 +247,15 @@ export function removeDuplicatesAndNested(
         detail: { otherSrc: small.src },
       });
       dropSmallParts(big, target, p, rep);
+      const [si, bi] = small === a ? [i, j] : [j, i];
+      containers.set(si, [...(containers.get(si) ?? []), bi]);
     }
+  }
+  if (target === 'building') {
+    // a building standing inside a courtyard outline (even depth) is a building again
+    const depth = (i: number): number =>
+      Math.max(0, ...(containers.get(i) ?? []).filter((c) => !removed.has(c)).map((c) => depth(c) + 1));
+    for (const i of containers.keys()) if (depth(i) % 2) feats[i]!.flags.push('insideBuilding');
   }
   return feats.filter((_, i) => !removed.has(i));
 }

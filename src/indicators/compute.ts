@@ -36,6 +36,8 @@ export interface BuildingLevels {
   set: boolean;
   /** Height below one floor → 0 levels (GFA 0) unless subFloorAsOne. */
   belowFloor: boolean;
+  /** Outline inside another building, without a height or with height 0: open space, neither footprint nor building. */
+  courtyard?: boolean;
 }
 
 export function levelsOf(entry: HeightEntry | undefined, s: HeightSettings): Omit<BuildingLevels, 'gfa'> {
@@ -122,10 +124,15 @@ export function computeIndicators(
   const islAcc = new Map<string, { B: number; F: number; n: number }>();
   let B = 0;
   let F = 0;
+  let n = 0;
   for (const b of r.buildings) {
     const lv = overrides?.get(b.id) ?? { ...levelsOf(heights[b.id], s), gfa: 0 };
+    const courtyard = b.flags.includes('insideBuilding') && (!lv.set || lv.height === 0);
+    if (courtyard) Object.assign(lv, { levels: 0, height: 0 });
     const gfa = b.footprint * lv.levels;
-    buildings.set(b.id, { ...lv, gfa });
+    buildings.set(b.id, { ...lv, gfa, courtyard });
+    if (courtyard) continue;
+    n++;
     acc(lotAcc, b.lotId, b.footprint, gfa);
     acc(islAcc, b.islandId, b.footprint, gfa);
     B += b.footprint;
@@ -149,7 +156,7 @@ export function computeIndicators(
   }
   const Af = r.fabric.area;
   const fabric: FabricInd = {
-    ...ratios(Af, B, F, r.buildings.length),
+    ...ratios(Af, B, F, n),
     N: Af > 0 ? (r.fabric.lInternal + r.fabric.lExternal / 2) / Af : null,
     lI: r.fabric.lInternal,
     lE: r.fabric.lExternal,

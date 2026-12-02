@@ -8,6 +8,7 @@ import {
   levelsOf,
   type HeightSettings,
 } from '../../src/indicators/compute';
+import { importHeightsCsv } from '../../src/io/heightsCsv';
 import { rawOf, rect } from '../fixtures/rawBuilder';
 import type { Pt } from '../../src/dxf/types';
 
@@ -131,5 +132,59 @@ describe('indicators on the 100 × 100 m fixture', () => {
     const lo = computeIndicators(r, { [b.id]: { mode: 'levels', value: 5 } }, S);
     expect(lo.fabric.F).toBeCloseTo(1000, 6);
     expect(lo.fabric.B).toBeCloseTo(200, 6);
+  });
+});
+
+describe('closed outline inside another building', () => {
+  // 20 × 20 building with a concentric 10 × 10 outline
+  const r = clean(
+    rawOf({
+      external: rect(0, 0, 100, 100),
+      lots: [[rect(0, 0, 50, 50)]],
+      buildings: [[rect(10, 10, 30, 30)], [rect(15, 15, 25, 25)]],
+    }),
+  );
+  const inner = r.buildings.find((b) => b.flags.includes('insideBuilding'))!;
+  const outer = r.buildings.find((b) => b !== inner)!;
+  const at = (heights: Parameters<typeof computeIndicators>[1]) => computeIndicators(r, heights, S).fabric;
+  const three = { mode: 'levels', value: 3 } as const;
+
+  it('is a courtyard unless it has a height above 0', () => {
+    expect(at({ [outer.id]: three, [inner.id]: { mode: 'height', value: 0 } })).toMatchObject({
+      B: 300,
+      F: 900,
+      n: 1,
+    });
+    expect(at({ [outer.id]: three, [inner.id]: { mode: 'levels', value: 0 } })).toMatchObject({
+      B: 300,
+      n: 1,
+    });
+    expect(at({ [outer.id]: three })).toMatchObject({ B: 300, F: 900, n: 1 }); // no height
+    expect(at({ [outer.id]: three, [inner.id]: { mode: 'height', value: 2 } })).toMatchObject({
+      B: 400,
+      n: 2,
+    });
+  });
+  it('a building inside the courtyard outline is a building, whatever the drawing order', () => {
+    const rings = [[rect(10, 10, 30, 30)], [rect(15, 15, 25, 25)], [rect(18, 18, 20, 20)]];
+    for (const buildings of [rings, [...rings].reverse(), [rings[0]!, rings[2]!, rings[1]!]]) {
+      const c = clean(rawOf({ external: rect(0, 0, 100, 100), lots: [[rect(0, 0, 50, 50)]], buildings }));
+      expect(computeIndicators(c, {}, S).fabric).toMatchObject({ B: 304, n: 2 });
+    }
+  });
+  it('height 0 on a building that is not inside another keeps its footprint', () => {
+    expect(at({ [outer.id]: { mode: 'height', value: 0 } })).toMatchObject({ B: 300, F: 0, n: 1 });
+  });
+  it('heights CSV: with the same centroid, the 0 goes to the inner outline in any order', () => {
+    for (const rows of [
+      ['x,20,20,9,', 'y,20,20,0,'],
+      ['y,20,20,0,', 'x,20,20,9,'],
+    ]) {
+      const { items } = importHeightsCsv(['id,cx,cy,altura,pavimentos', ...rows].join('\n'), r);
+      expect(Object.fromEntries(items)).toEqual({
+        [outer.id]: { mode: 'height', value: 9 },
+        [inner.id]: { mode: 'height', value: 0 },
+      });
+    }
   });
 });

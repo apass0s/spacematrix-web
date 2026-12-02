@@ -3,6 +3,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { fixesToCsv, summarize, type Fix, type FixType } from '../clean/report';
 import { fmt, t } from '../i18n';
 import type { CleanResult } from '../model/types';
+import { applyPendingHeights } from '../store/analysis';
 import { dataset, hiddenFixTypes, selectedFix, step, visibleLayers } from '../store/app';
 import { resultLayers } from '../views/layers';
 import { MapView } from '../views/MapView';
@@ -29,7 +30,7 @@ export function FabricSummary({ r }: { r: CleanResult }) {
       <dt>{t('entity.lots')}</dt>
       <dd>{fmt(r.lots.length, 0)}</dd>
       <dt>{t('entity.buildings')}</dt>
-      <dd>{fmt(r.buildings.length, 0)}</dd>
+      <dd>{fmt(r.buildings.filter((b) => !b.flags.includes('insideBuilding')).length, 0)}</dd>
     </dl>
   );
 }
@@ -156,7 +157,13 @@ export function ReportScreen({ r }: { r: CleanResult }) {
           >
             {t('report.downloadCsv')}
           </button>
-          <button class="btn primary" onClick={() => (step.value = 'main')}>
+          <button
+            class="btn primary"
+            onClick={() => {
+              applyPendingHeights();
+              step.value = 'main';
+            }}
+          >
             {t('report.accept')}
           </button>
         </div>

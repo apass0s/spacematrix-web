@@ -4,7 +4,7 @@ import type { UnitChoice } from '../dxf/units';
 import { t } from '../i18n';
 import { busy, dataset, errorMsg, runClean } from '../store/app';
 import { pipeline } from '../worker/client';
-import { focused, resetHeights, selectedBuildings } from '../store/analysis';
+import { focused, pendingHeights, resetHeights, selectedBuildings } from '../store/analysis';
 
 interface Slot {
   file: File;
@@ -13,7 +13,7 @@ interface Slot {
 }
 
 const UNIT_CHOICES: UnitChoice[] = ['auto', 'm', 'cm', 'mm', 'ft', 'in'];
-const DEV_FILES: Record<Role, string> = {
+const FILE_NAMES: Record<Role, string> = {
   buildings: 'edificacoes.dxf',
   lots: 'lotes.dxf',
   external: 'externas.dxf',
@@ -26,9 +26,10 @@ async function looksLikeDxf(f: File): Promise<boolean> {
   return /^\s*(0\s*\r?\n\s*SECTION|999\s*\r?\n)/.test(head);
 }
 
-export async function runParse(inputs: FileInput[]) {
+export async function runParse(inputs: FileInput[], heightsCsv: string | null = null) {
   busy.value = 'upload.reading';
   errorMsg.value = null;
+  pendingHeights.value = heightsCsv;
   try {
     const r = await pipeline().parse(inputs);
     if (r.ok) {
@@ -88,25 +89,27 @@ export function UploadScreen() {
     await runParse(inputs);
   };
 
-  const loadDev = async () => {
-    const inputs: FileInput[] = [];
-    for (const role of ROLES) {
-      const res = await fetch(`${import.meta.env.BASE_URL}dados/${DEV_FILES[role]}`);
-      if (!res.ok) {
-        errorMsg.value = {
-          code: 'error.readFailed',
-          params: { detail: `dados/${DEV_FILES[role]} (${res.status})` },
-        };
-        return;
-      }
-      inputs.push({
-        role,
-        name: DEV_FILES[role],
-        bytes: new Uint8Array(await res.arrayBuffer()),
-        units: 'auto',
-      });
+  /** Load the four files (and the heights) of a folder of the site: the example, or ./dados in development. */
+  const loadFolder = async (folder: string, heightsName?: string) => {
+    busy.value = 'upload.reading';
+    errorMsg.value = null;
+    const get = async (name: string) => {
+      const res = await fetch(`${import.meta.env.BASE_URL}${folder}/${name}`);
+      if (!res.ok) throw new Error(`${folder}/${name} (${res.status})`);
+      return res;
+    };
+    try {
+      const inputs = await Promise.all(
+        ROLES.map(async (role): Promise<FileInput> => {
+          const name = FILE_NAMES[role];
+          return { role, name, bytes: new Uint8Array(await (await get(name)).arrayBuffer()), units: 'auto' };
+        }),
+      );
+      await runParse(inputs, heightsName ? await (await get(heightsName)).text() : null);
+    } catch (e) {
+      busy.value = null;
+      errorMsg.value = { code: 'error.readFailed', params: { detail: String(e) } };
     }
-    await runParse(inputs);
   };
 
   return (
@@ -227,11 +230,29 @@ export function UploadScreen() {
         </button>
         {!ready && <span class="muted small">{t('upload.needAll')}</span>}
         {import.meta.env.DEV && (
-          <button class="btn ghost" onClick={loadDev} disabled={!!busy.value}>
+          <button class="btn ghost" onClick={() => loadFolder('dados')} disabled={!!busy.value}>
             {t('upload.loadDev')}
           </button>
         )}
       </div>
+      <section class="card example" aria-labelledby="example-title">
+        <h2 class="h3" id="example-title">
+          {t('example.title')}
+        </h2>
+        <p class="small">{t('example.text')}</p>
+        <div class="row">
+          <button class="btn" disabled={!!busy.value} onClick={() => loadFolder('demo', 'alturas.csv')}>
+            {t('example.load')}
+          </button>
+          <a
+            class="btn ghost"
+            href={`${import.meta.env.BASE_URL}demo/spacematrix-exemplo.zip`}
+            download="spacematrix-exemplo.zip"
+          >
+            {t('example.download')}
+          </a>
+        </div>
+      </section>
       <p class="credit small muted">{t('about.author')}</p>
     </main>
   );
