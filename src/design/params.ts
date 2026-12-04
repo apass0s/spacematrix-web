@@ -208,18 +208,35 @@ export function designLotIds(islandLotIds: string[], merges: string[][]): string
 export const isEdited = (p: DesignParams, designId: string) =>
   !p.keepOthers || !!p.lots[designId] || designId.includes('+');
 
+/** Short name of a lot for display: a merged lot of many lots as "L001+…+L017 (17)". */
+export function lotLabel(id: string): string {
+  const m = id.split('+');
+  return m.length <= 3 ? id : `${m[0]}+…+${m[m.length - 1]} (${m.length})`;
+}
+
 /** Members of a design lot (the lot itself, or the lots of a merged group). */
 export const membersOf = (designId: string) => designId.split('+');
 
 /**
- * Merge two design lots (each a lot or a merged group) into one group. Specific settings of the old
- * lots are dropped: the new lot follows the island until it gets its own.
+ * Lots that merging these design lots (lots or merged groups) gives: their members, plus the whole of
+ * any merged group one of them belongs to.
  */
-export function mergeLots(p: DesignParams, a: string, b: string): DesignParams {
-  const group = [...new Set([...membersOf(a), ...membersOf(b)])].sort();
+export function mergeGroup(p: DesignParams, ids: string[]): string[] {
+  const group = new Set(ids.flatMap(membersOf));
+  for (const g of p.merges) if (g.some((id) => group.has(id))) for (const id of g) group.add(id);
+  return [...group].sort();
+}
+
+/**
+ * Merge design lots (each a lot or a merged group) into one group. Specific settings of the old lots
+ * are dropped: the new lot follows the island until it gets its own.
+ */
+export function mergeLots(p: DesignParams, ids: string[]): DesignParams {
+  const group = mergeGroup(p, ids);
+  if (group.length < 2) return p;
   const merges = [...p.merges.filter((g) => !g.some((id) => group.includes(id))), group];
   const lots = { ...p.lots };
-  for (const id of [a, b, ...group]) delete lots[id];
+  for (const id of Object.keys(lots)) if (membersOf(id).some((x) => group.includes(x))) delete lots[id];
   return { ...p, merges, lots };
 }
 

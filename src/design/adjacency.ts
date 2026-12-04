@@ -38,6 +38,23 @@ export function adjacentLots(lots: { id: string; geom: MPoly }[]): Map<string, S
   return out;
 }
 
+/** Whether the lots form one connected group (each reachable from the others across shared edges). */
+export function connected(ids: string[], adj: Map<string, Set<string>>): boolean {
+  if (ids.length < 2) return true;
+  const want = new Set(ids);
+  const seen = new Set([ids[0]!]);
+  const todo = [ids[0]!];
+  while (todo.length) {
+    const x = todo.pop()!;
+    for (const n of adj.get(x) ?? [])
+      if (want.has(n) && !seen.has(n)) {
+        seen.add(n);
+        todo.push(n);
+      }
+  }
+  return seen.size === want.size;
+}
+
 /** Neighbours of a design lot (a lot or a merged group), as design lot ids. */
 export function designNeighbours(
   designId: string,

@@ -14,6 +14,7 @@ import {
   viewResult,
 } from '../store/analysis';
 import { scenario } from '../store/app';
+import { mergePick, toggleMergePick } from '../store/design';
 import { DesignPanel } from './DesignPanel';
 import { hiddenFixTypes, visibleLayersMain } from '../store/app';
 import { resultLayers, type MapStyle } from '../views/layers';
@@ -88,10 +89,22 @@ export function MainScreen({ r: base }: { r: CleanResult }) {
   const view = mapViewMode.value;
   const bbox = useMemo(() => bboxOf(r), [r]);
   const centroids = useMemo(() => r.buildings.map((b) => [b.id, centroid(b.geom)] as const), [r]);
-  const highlight = useMemo(
-    () => [...selectedBuildings.value, ...(focused.value ? [focused.value] : [])],
-    [selectedBuildings.value, focused.value],
-  );
+  // picking lots on the map to merge them (proposal scenario)
+  const picking = scenario.value === 'proposal' && mergePick.value !== null;
+  const islandOf = (id: string) => base.lots.find((l) => l.id === id)?.islandId ?? null;
+  const lotCentroids = useMemo(() => base.lots.map((l) => [l.id, centroid(l.geom)] as const), [base]);
+  const highlight = useMemo(() => {
+    if (picking) {
+      // the map may show merged lots ("L003+L005"): highlight those holding a picked lot
+      const set = new Set(mergePick.value);
+      return r.lots.filter((l) => l.id.split('+').some((m) => set.has(m))).map((l) => l.id);
+    }
+    return [...selectedBuildings.value, ...(focused.value ? [focused.value] : [])];
+  }, [selectedBuildings.value, focused.value, picking, mergePick.value, r]);
+  const pickLots = (lotIds: string[], add: boolean) => {
+    toggleMergePick(lotIds, islandOf, add);
+    focused.value = null; // the design panel follows the island of the pick
+  };
 
   // Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) for heights, except while typing in a field
   useEffect(() => {
@@ -113,6 +126,16 @@ export function MainScreen({ r: base }: { r: CleanResult }) {
   }, []);
 
   const onPick = (key: string | null, add: boolean) => {
+    if (picking) {
+      // a lot, or the lot of a building, joins or leaves the pick
+      const lotId = key?.startsWith('L')
+        ? key
+        : key?.startsWith('B')
+          ? r.buildings.find((b) => b.id === key)?.lotId
+          : null;
+      if (lotId) pickLots(lotId.split('+'), false);
+      return;
+    }
     if (!key) {
       if (!add) {
         setSelection([]);
@@ -128,6 +151,11 @@ export function MainScreen({ r: base }: { r: CleanResult }) {
   };
 
   const onArea = (poly: [number, number][], add: boolean) => {
+    if (picking) {
+      const ids = lotCentroids.filter(([, c]) => pointInRing(c[0], c[1], poly)).map(([id]) => id);
+      if (ids.length) pickLots(ids, true);
+      return;
+    }
     const ids = centroids.filter(([, c]) => pointInRing(c[0], c[1], poly)).map(([id]) => id);
     setSelection(ids, add ? 'add' : 'replace');
   };

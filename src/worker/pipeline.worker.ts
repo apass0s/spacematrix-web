@@ -6,10 +6,10 @@ import { buildDataset, type FileInput, type RawDataset, type Role } from '../dxf
 import { DxfError } from '../dxf/reader';
 import type { Msg } from '../dxf/types';
 import type { CleanResult } from '../model/types';
-import { generate, type DesignParams, type ProposalBuilding } from '../design/generate';
+import { generate, mergeLotGeom, type DesignParams, type ProposalBuilding } from '../design/generate';
 import { mergedId } from '../design/params';
 import type { MergedLot } from '../design/scenario';
-import { mpArea, unionAll } from '../geom/jsts';
+import { mpArea } from '../geom/jsts';
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: Msg };
 
@@ -78,7 +78,7 @@ const api = {
       for (const g of params.merges) {
         const parts = lots.filter((l) => g.includes(l.id));
         if (parts.length !== g.length || g.length < 2) continue;
-        const geom = unionAll(parts.map((l) => l.geom));
+        const geom = mergeLotGeom(parts.map((l) => l.geom));
         merged.push({ id: mergedId(g), members: [...g].sort(), geom, area: mpArea(geom) });
         lots = lots.filter((l) => !g.includes(l.id));
       }

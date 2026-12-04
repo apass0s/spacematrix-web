@@ -2,6 +2,7 @@
 // click selects on the maps, and the map selection highlights (and scrolls to) the matching rows.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { fmt, lang, t } from '../i18n';
+import { lotLabel } from '../design/params';
 import type { Indicators } from '../indicators/compute';
 import type { CleanResult } from '../model/types';
 import { focused, selectedBuildings, setSelection } from '../store/analysis';
@@ -287,7 +288,13 @@ export function DataTable({ r, ind }: { r: CleanResult; ind: Indicators }) {
                   {cols.map((col) => {
                     const val = row.cells[col.key];
                     return (
-                      <td key={col.key} class={col.digits !== undefined ? 'num' : ''}>
+                      <td
+                        key={col.key}
+                        class={col.digits !== undefined ? 'num' : ''}
+                        title={
+                          col.key === 'id' && typeof val === 'string' && val.includes('+') ? val : undefined
+                        }
+                      >
                         {val === null || val === undefined ? (
                           '—'
                         ) : col.cluster && typeof val === 'number' ? (
@@ -301,6 +308,8 @@ export function DataTable({ r, ind }: { r: CleanResult; ind: Indicators }) {
                           </>
                         ) : typeof val === 'number' ? (
                           fmt(val, col.digits ?? 2)
+                        ) : col.key === 'id' ? (
+                          lotLabel(String(val))
                         ) : (
                           val
                         )}

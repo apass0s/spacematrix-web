@@ -8,13 +8,15 @@ import type { CleanResult } from '../model/types';
 import { baseIndicators, focused, heightSettings, indicators } from '../store/analysis';
 import { busy, scenario } from '../store/app';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
-import { adjacentLots, designNeighbours } from '../design/adjacency';
+import { adjacentLots, connected, designNeighbours } from '../design/adjacency';
 import {
   fitLot,
   designLotIds,
   isEdited,
   lotDefaults,
+  lotLabel,
   membersOf,
+  mergeGroup,
   mergedId,
   lotRanges,
   planIsland,
@@ -32,6 +34,7 @@ import {
   generateProposal,
   loadProposalParams,
   mergeDesignLots,
+  mergePick,
   unmergeDesignLot,
   proposals,
   setActive,
@@ -180,6 +183,51 @@ const lotShort = (s: LotSettings) =>
   t('design.lotShort', { g: fmt(s.gsi, 2), l: s.L, f: fmt(s.gsi * s.L, 2) });
 
 /** Specific settings of the selected lot (nested under the island settings). */
+/** Pick lots on the map (click, rectangle, lasso) and merge them in one go. */
+function MergePick({ p, adj }: { p: DesignParams; adj: Map<string, Set<string>> }) {
+  const pick = mergePick.value;
+  if (pick === null)
+    return (
+      <div class="row">
+        <button class="btn small" onClick={() => (mergePick.value = [])}>
+          {t('design.pickStart')}
+        </button>
+      </div>
+    );
+  const group = mergeGroup(p, pick);
+  const ok = group.length >= 2 && connected(group, adj);
+  return (
+    <div class="merge-pick" role="group" aria-label={t('design.mergeTitle')}>
+      <p class="small">
+        <strong>{t('design.mergeTitle')}</strong>
+      </p>
+      <p class="small muted">{t('design.pickHelp')}</p>
+      <p class="small" role="status">
+        {pick.length
+          ? t('design.pickList', { n: group.length, lots: group.join(', ') })
+          : t('design.pickNone')}
+      </p>
+      {group.length >= 2 && !ok && <p class="small warn-text">{t('design.pickNotConnected')}</p>}
+      <div class="row">
+        <button
+          class="btn small primary"
+          disabled={!ok}
+          onClick={() => {
+            mergeDesignLots(group);
+            mergePick.value = null;
+            focused.value = mergedId(group);
+          }}
+        >
+          {t('design.pickMerge')}
+        </button>
+        <button class="btn small ghost" onClick={() => (mergePick.value = null)}>
+          {t('design.pickCancel')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Merge the selected lot with a neighbour, or undo its merge. */
 function MergePanel({ lotId, neighbours }: { lotId: string; neighbours: string[] }) {
   const merged = lotId.includes('+');
@@ -203,7 +251,7 @@ function MergePanel({ lotId, neighbours }: { lotId: string; neighbours: string[]
               key={n}
               class="btn small"
               onClick={() => {
-                mergeDesignLots(lotId, n);
+                mergeDesignLots([lotId, n]);
                 focused.value = mergedId([...membersOf(lotId), ...membersOf(n)]);
               }}
               title={t('design.mergeWith', { lot: n })}
@@ -227,7 +275,7 @@ function LotPanel({ lotId, p, neighbours }: { lotId: string; p: DesignParams; ne
   const set = (s: LotSettings) => setLotSettings(lotId, s);
   return (
     <fieldset class="lot-set">
-      <legend>{t('design.lotTitle', { lot: lotId })}</legend>
+      <legend>{t('design.lotTitle', { lot: lotLabel(lotId) })}</legend>
       <label class="inline small">
         <input
           type="checkbox"
@@ -297,11 +345,16 @@ function LotPanel({ lotId, p, neighbours }: { lotId: string; p: DesignParams; ne
 export function DesignPanel({ r }: { r: CleanResult }) {
   const p = designParams.value;
   const f = focused.value;
-  const islandId = f?.startsWith('I')
-    ? f
-    : f?.startsWith('L')
-      ? (r.lots.find((l) => l.id === membersOf(f)[0])?.islandId ?? null)
-      : null;
+  const pickIsland = mergePick.value?.length
+    ? (r.lots.find((l) => l.id === mergePick.value![0])?.islandId ?? null)
+    : null;
+  const islandId = pickIsland
+    ? pickIsland
+    : f?.startsWith('I')
+      ? f
+      : f?.startsWith('L')
+        ? (r.lots.find((l) => l.id === membersOf(f)[0])?.islandId ?? null)
+        : null;
   const props = proposals.value.filter((x) => x.islandId === islandId);
   const activeId = islandId ? (activeProposals.value[islandId] ?? null) : null;
   const active = props.find((x) => x.id === activeId) ?? null;
@@ -403,7 +456,8 @@ export function DesignPanel({ r }: { r: CleanResult }) {
           </div>
 
           {lotId && <LotPanel lotId={lotId} p={p} neighbours={designNeighbours(lotId, adj, toDesignId)} />}
-          {!lotId && islandId && <p class="small muted">{t('design.pickLot')}</p>}
+          {!lotId && islandId && mergePick.value === null && <p class="small muted">{t('design.pickLot')}</p>}
+          {islandId && <MergePick p={p} adj={adj} />}
           {specific.length > 0 && (
             <div class="overrides">
               <p class="small">
@@ -413,7 +467,7 @@ export function DesignPanel({ r }: { r: CleanResult }) {
                 {specific.map((id) => (
                   <li key={id} class={id === lotId ? 'current' : ''}>
                     <button class="btn small ghost" onClick={() => (focused.value = id)}>
-                      {id}
+                      {lotLabel(id)}
                     </button>{' '}
                     {lotShort(fitLot(p.lots[id]!, p))}
                     <button

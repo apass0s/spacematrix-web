@@ -55,3 +55,38 @@ test('proposal: change one lot, the other lots of the island stay exactly as the
   await page.screenshot({ path: 'test-results/keep-others.png' });
   expect(errors).toEqual([]);
 });
+
+test('proposal: pick lots on the map with a rectangle and merge them into one outline', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Testar com dados de exemplo' }).click();
+  await page.getByRole('button', { name: 'Aceitar e analisar' }).click({ timeout: 30_000 });
+  await page.getByRole('radio', { name: 'Proposta' }).click();
+  await page.locator('table tr', { hasText: 'L005' }).first().click();
+  await page.getByRole('button', { name: 'Selecionar lotes no mapa para remembrar…' }).click();
+  // a lot clicked in the table is not picked: the pick starts empty
+  const status = page.locator('.merge-pick [role=status]');
+  await expect(status).toHaveText('Nenhum lote selecionado ainda.');
+  // drag a rectangle over the whole map: the pick keeps to one island (all its lots)
+  await page.getByRole('radio', { name: 'Retângulo' }).click();
+  const box = (await page.locator('.views canvas').first().boundingBox())!;
+  await page.mouse.move(box.x + 5, box.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 5, box.y + box.height - 5, { steps: 5 });
+  await page.mouse.up();
+  await expect(status).toContainText(/^Selecionados \(\d+\): L/);
+  await expect(page.getByRole('tab', { name: /^Lotes/ })).toHaveAttribute('aria-selected', 'true');
+  await page.screenshot({ path: 'test-results/merge-pick.png' });
+  const merge = page.getByRole('button', { name: 'Remembrar selecionados' });
+  await expect(merge).toBeEnabled();
+  await merge.click();
+  await page.getByRole('button', { name: 'Gerar proposta' }).click();
+  const row = page.locator('table tr', { hasText: 'Lotes remembrados na proposta' });
+  await expect(row).toHaveCount(1, { timeout: 30_000 });
+  await expect(row.locator('td').nth(9)).toHaveText('1');
+  await row.click();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'test-results/merge-pick-done.png' });
+  expect(errors).toEqual([]);
+});

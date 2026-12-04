@@ -44,10 +44,10 @@ describe('merging lots', () => {
   });
   it('merges grow, can be undone, and drop the specific settings of their lots', () => {
     let p = { ...DEFAULT_DESIGN, lots: { [A]: lotDefaults(DEFAULT_DESIGN) } };
-    p = mergeLots(p, A, B);
+    p = mergeLots(p, [A, B]);
     expect(p.merges).toEqual([[A, B].sort()]);
     expect(p.lots).toEqual({});
-    p = mergeLots(p, mergedId([A, B]), C);
+    p = mergeLots(p, [mergedId([A, B]), C]);
     expect(p.merges).toEqual([[A, B, C].sort()]);
     expect(designLotIds([A, B, C, D], p.merges)).toEqual([D, mergedId([A, B, C])]);
     const toDesign = (x: string) =>

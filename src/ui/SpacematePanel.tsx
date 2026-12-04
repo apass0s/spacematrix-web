@@ -1,6 +1,7 @@
 // Spacemate panel: diagram, display options, exports, and k-means clustering controls.
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { fmt, t } from '../i18n';
+import { lotLabel } from '../design/params';
 import type { CleanResult } from '../model/types';
 import {
   activeList,
@@ -439,7 +440,9 @@ export function SpacematePanel({ r }: { r: CleanResult }) {
           CSV
         </button>
         {active && (
-          <span class="muted">{t('sm.chain', { lot: active.lot ?? '—', island: active.island ?? '—' })}</span>
+          <span class="muted">
+            {t('sm.chain', { lot: active.lot ? lotLabel(active.lot) : '—', island: active.island ?? '—' })}
+          </span>
         )}
       </div>
       <details class="card cluster-card">

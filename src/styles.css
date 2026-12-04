@@ -1182,6 +1182,7 @@ fieldset.lot-set {
 .lot-fields,
 .slicing-set,
 .merge-set,
+.merge-pick,
 .slicing {
   display: grid;
   gap: 0.3rem;

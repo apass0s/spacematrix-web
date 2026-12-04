@@ -2,6 +2,7 @@
 // (GSI_max, L_max, FSI_max) or the lot's specific settings. Runs in the worker (uses JSTS buffers).
 import type { Pt } from '../dxf/types';
 import {
+  buffer,
   bufferLines,
   difference,
   insetMitre,
@@ -98,6 +99,19 @@ export function frontSegments(lot: MPoly, outlines: Pt[][], tol = 0.05): Pt[][] 
 }
 
 /** Outer outline(s) of a block = exterior rings of the union of its lots. */
+/**
+ * Outline of merged lots. Cleaned lots can be a few millimetres apart (up to the adjacency tolerance),
+ * so a plain union stays in pieces with slits between them; a closing (grow, then shrink back with
+ * square corners) joins them into one outline. Small holes left by the slits are dropped.
+ */
+export const MERGE_CLOSE = 0.3;
+export function mergeLotGeom(parts: MPoly[]): MPoly {
+  const u = unionAll(parts);
+  const closed = buffer(buffer(u, MERGE_CLOSE, 2, true), -MERGE_CLOSE, 2, true);
+  if (!closed.length) return u;
+  return closed.map((poly) => [poly[0]!, ...poly.slice(1).filter((h) => mpArea([[h]]) > 1)]);
+}
+
 export function blockOutlines(lots: MPoly[]): Pt[][] {
   return unionAll(lots).map((poly) => poly[0]!);
 }

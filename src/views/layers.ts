@@ -5,6 +5,7 @@ import type { CleanResult } from '../model/types';
 import { fixText, SEVERITY_COLOR } from '../ui/fixText';
 import type { MapFeature, MapLayer } from './MapView';
 import { greyFor } from './scales';
+import { lotLabel } from '../design/params';
 
 export const NET_DASH = '10 6';
 export const NET_COLOR = { internal: '#d0621b', external: '#b3261e', dangle: '#7b3fa0' } as const;
@@ -45,7 +46,7 @@ export function lotTip(r: CleanResult, ind: Indicators | null | undefined, id: s
   const l = r.lots.find((x) => x.id === id);
   if (!l) return [];
   return [
-    `${t('entity.lot')} ${l.id}`,
+    `${t('entity.lot')} ${lotLabel(l.id)}`,
     `${t('tip.area')}: ${fmt(l.area, 1)} m²`,
     `${t('entity.island')}: ${l.islandId ?? '—'} · ${t('entity.buildings')}: ${ind?.lots.get(id)?.n ?? l.buildingIds.length}`,
     ...indLines(ind?.lots.get(l.id)),

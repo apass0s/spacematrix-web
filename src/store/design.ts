@@ -25,9 +25,32 @@ export function setDesignParams(p: Partial<DesignParams>) {
   designParams.value = { ...designParams.value, ...p };
 }
 
-/** Merge two lots of the design (lots or merged groups), or undo a merge. */
-export function mergeDesignLots(a: string, b: string) {
-  designParams.value = mergeLots(designParams.value, a, b);
+/** Merge lots of the design (lots or merged groups), or undo a merge. */
+export function mergeDesignLots(ids: string[]) {
+  designParams.value = mergeLots(designParams.value, ids);
+}
+
+/**
+ * Picking lots on the map to merge them: null = off; otherwise the lots picked so far (lot ids of
+ * the existing scenario, members of merged lots included).
+ */
+export const mergePick = signal<string[] | null>(null);
+
+/** Add or remove lots from the pick (lots of another island start a new pick). */
+export function toggleMergePick(lotIds: string[], islandOf: (id: string) => string | null, add = false) {
+  const cur = mergePick.value;
+  if (!cur || !lotIds.length) return;
+  // keep to the island of the pick so far; a click on another island starts again there
+  let isl = cur.length ? islandOf(cur[0]!) : islandOf(lotIds[0]!);
+  let ids = lotIds.filter((id) => islandOf(id) === isl);
+  let same = cur;
+  if (!ids.length) {
+    isl = islandOf(lotIds[0]!);
+    ids = lotIds.filter((id) => islandOf(id) === isl);
+    same = [];
+  }
+  const all = ids.every((id) => same.includes(id));
+  mergePick.value = all && !add ? same.filter((id) => !ids.includes(id)) : [...new Set([...same, ...ids])];
 }
 export function unmergeDesignLot(id: string) {
   designParams.value = unmergeLot(designParams.value, id);
@@ -118,6 +141,7 @@ export function deleteProposal(id: string) {
 }
 
 export function resetDesign() {
+  mergePick.value = null;
   proposals.value = [];
   activeProposals.value = {};
 }
