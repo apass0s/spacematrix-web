@@ -22,6 +22,8 @@ export type FixType =
   | 'longDangleKept'
   | 'networkClipped'
   | 'externalMultipart'
+  | 'outlineGapBridged'
+  | 'outlinePieceIgnored'
   // islands
   | 'faceMerged'
   // containment
@@ -75,6 +77,8 @@ export const SEVERITY: Record<FixType, Severity> = {
   longDangleKept: 'info',
   networkClipped: 'fix',
   externalMultipart: 'warn',
+  outlineGapBridged: 'warn',
+  outlinePieceIgnored: 'warn',
   faceMerged: 'fix',
   lotOutsideFabric: 'warn',
   lotSplitAcrossIslands: 'warn',

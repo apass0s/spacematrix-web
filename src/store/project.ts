@@ -1,4 +1,5 @@
 // Save/load projects: IndexedDB (in this browser only) and JSON files.
+import { DEFAULT_PARAMS } from '../clean/params';
 import { createStore, del, entries, get, set } from 'idb-keyval';
 import { makeProject, parseProject, ProjectError, type Project } from '../io/project';
 import { pipeline } from '../worker/client';
@@ -69,7 +70,7 @@ export async function openProjectText(text: string) {
   try {
     await pipeline().load(p.raw);
     dataset.value = p.raw;
-    params.value = p.params;
+    params.value = { ...DEFAULT_PARAMS, ...p.params };
     excludedLayers.value = p.excludedLayers;
     setHeightSettings(p.heightSettings);
     resetHeights(p.heights);

@@ -9,3 +9,5 @@ test-results/
 # The input data (user's DXFs) and the copyrighted book are never committed or deployed.
 dados/*
 !dados/README.md
+# Files sent by students for debugging: their data, never committed.
+arquivos dos alunos/

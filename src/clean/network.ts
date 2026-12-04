@@ -16,7 +16,7 @@ import {
 import { distToSegment, pointInRing } from '../geom/ring';
 import type { NetEdge } from '../model/types';
 import type { CleanParams } from './params';
-import type { Report } from './report';
+import { Report } from './report';
 
 /** Length of the stub appended past a target so that noding always produces a crossing. */
 const OVERSHOOT = 0.01;
@@ -120,8 +120,16 @@ function buildFabric(ext: DxfLine[], p: CleanParams, rep: Report): MPoly {
   }
   if (open.length) {
     // several open pieces: close gaps between them like the internal network, then polygonize
-    const extended = extendUndershoots(open, [], p, rep, 'fabric').lines;
-    polys.push(...polygonize(nodeLines(extended)));
+    const viaNetwork = new Report();
+    const extended = extendUndershoots(open, [], p, viaNetwork, 'fabric').lines;
+    const faces = polygonize(nodeLines(extended));
+    // pieces drawn one after the other with gaps above the snap tolerance: chain them into one ring
+    const viaChain = new Report();
+    const chained = chainRing(open, p, viaChain);
+    const area = (q: Poly[]) => Math.max(0, ...q.map((x) => mpArea([x])));
+    const useChain = chained.length > 0 && area(chained) > 1.1 * area(faces);
+    polys.push(...(useChain ? chained : faces));
+    for (const f of (useChain ? viaChain : viaNetwork).fixes) rep.add(f);
   }
   let fabric = unionAll(polys.map((q) => [q]));
   if (fabric.length > 1) {
@@ -140,6 +148,67 @@ function buildFabric(ext: DxfLine[], p: CleanParams, rep: Report): MPoly {
   }
   // holes in the outline are not meaningful for a fabric: keep the exterior ring only
   return fabric.length ? [[fabric[0]![0]!]] : [];
+}
+
+/**
+ * Join open pieces of the outline end to end (nearest free end first), bridging gaps up to
+ * outlineGapMax with straight segments. Each gap is reported: up to snapTol as a closed ring, above it
+ * as a warning, so that the user can check the outline. Pieces that could not be joined are reported.
+ */
+function chainRing(pieces: Pt[][], p: CleanParams, rep: Report): Poly[] {
+  const left = pieces.filter((x) => x.length >= 2).sort((a, b) => lineLen(b) - lineLen(a));
+  if (!left.length) return [];
+  const ring = left.shift()!.slice();
+  const gaps: [Pt, Pt][] = [];
+  for (;;) {
+    const tail = ring[ring.length - 1]!;
+    let best = -1;
+    let flip = false;
+    let bd = Infinity;
+    left.forEach((x, i) => {
+      for (const [end, f] of [
+        [x[0]!, false],
+        [x[x.length - 1]!, true],
+      ] as const) {
+        const d = dist(tail, end);
+        if (d < bd) [bd, best, flip] = [d, i, f];
+      }
+    });
+    if (best < 0 || bd > p.outlineGapMax) break;
+    const next = left.splice(best, 1)[0]!;
+    const pts = flip ? next.slice().reverse() : next;
+    if (bd > 1e-9) gaps.push([tail, pts[0]!]);
+    ring.push(...(bd > 1e-9 ? pts : pts.slice(1)));
+  }
+  const closing = dist(ring[ring.length - 1]!, ring[0]!);
+  if (closing > p.outlineGapMax || ring.length < 3) return [];
+  if (closing > 1e-9) gaps.push([ring[ring.length - 1]!, ring[0]!]);
+  for (const [a, b] of gaps) {
+    const d = dist(a, b);
+    const at: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    rep.add({
+      type: d <= p.snapTol ? 'ringClosed' : 'outlineGapBridged',
+      target: 'fabric',
+      src: null,
+      before: d,
+      after: 0,
+      delta: -d,
+      unit: 'm',
+      at,
+    });
+  }
+  for (const x of left)
+    rep.add({
+      type: 'outlinePieceIgnored',
+      target: 'fabric',
+      src: null,
+      before: lineLen(x),
+      after: 0,
+      delta: -lineLen(x),
+      unit: 'm',
+      at: x[Math.floor(x.length / 2)]!,
+    });
+  return makeValid(orient([ring]) as Poly);
 }
 
 /**

@@ -15,6 +15,7 @@ import {
   resolveLotOverlaps,
 } from './polygons';
 import { Report } from './report';
+import { DxfError } from '../dxf/reader';
 
 export interface BuildingDefaults {
   levels: number;
@@ -38,6 +39,9 @@ export function clean(
 
   // 6: network and fabric
   const net = cleanNetwork(raw.roles.external?.lines ?? [], raw.roles.internal?.lines ?? [], p, rep);
+
+  if (!net.fabric.length || mpArea(net.fabric) <= 0)
+    throw new DxfError('error.noFabric', { gap: p.outlineGapMax });
 
   // 7: islands
   const faces = buildIslands(net.edges, net.fabricRing, p, rep);

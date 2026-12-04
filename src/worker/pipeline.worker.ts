@@ -7,6 +7,9 @@ import { DxfError } from '../dxf/reader';
 import type { Msg } from '../dxf/types';
 import type { CleanResult } from '../model/types';
 import { generate, type DesignParams, type ProposalBuilding } from '../design/generate';
+import { mergedId } from '../design/params';
+import type { MergedLot } from '../design/scenario';
+import { mpArea, unionAll } from '../geom/jsts';
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: Msg };
 
@@ -61,13 +64,26 @@ const api = {
     }
   },
   /** Generate proposal buildings for the lots of one island (PROMPT §8). */
-  design(islandId: string, params: DesignParams): Result<ProposalBuilding[]> {
+  design(
+    islandId: string,
+    params: DesignParams,
+  ): Result<{ buildings: ProposalBuilding[]; lots: MergedLot[] }> {
     const r = lastResult;
     const island = r?.islands.find((i) => i.id === islandId);
     if (!r || !island) return { ok: false, error: { code: 'error.noData' } };
     try {
-      const lots = r.lots.filter((l) => l.islandId === islandId).map((l) => ({ id: l.id, geom: l.geom }));
-      return { ok: true, data: generate(lots, params) };
+      let lots = r.lots.filter((l) => l.islandId === islandId).map((l) => ({ id: l.id, geom: l.geom }));
+      // merged lots: one lot with the union of the members' geometry
+      const merged: MergedLot[] = [];
+      for (const g of params.merges) {
+        const parts = lots.filter((l) => g.includes(l.id));
+        if (parts.length !== g.length || g.length < 2) continue;
+        const geom = unionAll(parts.map((l) => l.geom));
+        merged.push({ id: mergedId(g), members: [...g].sort(), geom, area: mpArea(geom) });
+        lots = lots.filter((l) => !g.includes(l.id));
+      }
+      lots.push(...merged.map((m) => ({ id: m.id, geom: m.geom })));
+      return { ok: true, data: { buildings: generate(lots, params), lots: merged } };
     } catch (e) {
       return { ok: false, error: toMsg(e) };
     }

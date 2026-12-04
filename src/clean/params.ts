@@ -22,6 +22,8 @@ export interface CleanParams {
   lotSplitRule: 'assignWhole' | 'split';
   /** A building outside every lot goes to the nearest lot within this distance. */
   nearestLotDist: number;
+  /** Largest gap bridged when the external outline comes in separate pieces that do not close. */
+  outlineGapMax: number;
 }
 
 export const DEFAULT_PARAMS: CleanParams = {
@@ -36,4 +38,5 @@ export const DEFAULT_PARAMS: CleanParams = {
   buildingOverlapRule: 'trim',
   lotSplitRule: 'assignWhole',
   nearestLotDist: 2,
+  outlineGapMax: 10,
 };

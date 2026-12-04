@@ -38,6 +38,14 @@ export interface DesignParams {
   slicing: Slicing;
   /** Lots with specific settings (lot id → settings); the other lots follow the island settings. */
   lots: Record<string, LotSettings>;
+  /** Groups of adjacent lots merged into one larger lot (id: the members joined by "+"). */
+  merges: string[][];
+  /**
+   * Lots with no specific settings keep their existing buildings (true), or follow the island
+   * settings (false): with true, a proposal changes only the lots with specific settings and the
+   * merged lots.
+   */
+  keepOthers: boolean;
 }
 
 export const DEFAULT_DESIGN: DesignParams = {
@@ -47,6 +55,8 @@ export const DEFAULT_DESIGN: DesignParams = {
   frontSetback: 0,
   slicing: { ...DEFAULT_SLICING },
   lots: {},
+  merges: [],
+  keepOthers: false,
 };
 
 /** Smallest GSI of a lot with specific settings. */
@@ -160,6 +170,8 @@ export function normalizeParams(raw: unknown): DesignParams {
     frontSetback: o.frontSetback ?? 0,
     slicing: { ...DEFAULT_SLICING, ...(o.slicing ?? {}) },
     lots: { ...(o.lots ?? {}) },
+    merges: (o.merges ?? []).map((g) => [...g]),
+    keepOthers: o.keepOthers ?? false,
   };
   // older versions: a lot could only override the slicing → specific settings with the island values
   for (const [id, sl] of Object.entries(o.lotSlicing ?? {}))
@@ -169,7 +181,51 @@ export function normalizeParams(raw: unknown): DesignParams {
 
 /** Keep only the specific settings of the given lots, within the island limits (a proposal stores those of its island). */
 export function forLots(p: DesignParams, ids: Iterable<string>): DesignParams {
+  const all = new Set(ids);
+  const merges = p.merges.filter((g) => g.every((id) => all.has(id))).map((g) => [...g]);
   const lots: Record<string, LotSettings> = {};
-  for (const id of ids) if (p.lots[id]) lots[id] = fitLot(p.lots[id], p);
-  return { ...p, lots };
+  for (const id of designLotIds([...all], merges)) if (p.lots[id]) lots[id] = fitLot(p.lots[id], p);
+  return { ...p, lots, merges };
+}
+
+// ------------------------------------------------- merged lots
+
+/** Id of a merged lot: its members in order, joined by "+" (L012+L013). */
+export const mergedId = (group: string[]) => [...group].sort().join('+');
+
+/** Lots of an island as the design tool sees them: merged groups in place of their members. */
+export function designLotIds(islandLotIds: string[], merges: string[][]): string[] {
+  const ids = new Set(islandLotIds);
+  const groups = merges.filter((g) => g.length > 1 && g.every((id) => ids.has(id)));
+  const inGroup = new Set(groups.flat());
+  return [...islandLotIds.filter((id) => !inGroup.has(id)), ...groups.map(mergedId)];
+}
+
+/**
+ * Whether the proposal changes a design lot (a lot or a merged group): every lot, unless the other
+ * lots keep their existing buildings; then only lots with specific settings and merged lots.
+ */
+export const isEdited = (p: DesignParams, designId: string) =>
+  !p.keepOthers || !!p.lots[designId] || designId.includes('+');
+
+/** Members of a design lot (the lot itself, or the lots of a merged group). */
+export const membersOf = (designId: string) => designId.split('+');
+
+/**
+ * Merge two design lots (each a lot or a merged group) into one group. Specific settings of the old
+ * lots are dropped: the new lot follows the island until it gets its own.
+ */
+export function mergeLots(p: DesignParams, a: string, b: string): DesignParams {
+  const group = [...new Set([...membersOf(a), ...membersOf(b)])].sort();
+  const merges = [...p.merges.filter((g) => !g.some((id) => group.includes(id))), group];
+  const lots = { ...p.lots };
+  for (const id of [a, b, ...group]) delete lots[id];
+  return { ...p, merges, lots };
+}
+
+/** Undo a merge: its lots become separate again. */
+export function unmergeLot(p: DesignParams, designId: string): DesignParams {
+  const lots = { ...p.lots };
+  delete lots[designId];
+  return { ...p, lots, merges: p.merges.filter((g) => mergedId(g) !== designId) };
 }

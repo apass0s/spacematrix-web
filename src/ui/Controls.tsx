@@ -15,6 +15,7 @@ const NUMS: { k: NumKey; unit: string; step: number; pct?: boolean }[] = [
   { k: 'sliverRatio', unit: 'm', step: 0.05 },
   { k: 'containTol', unit: '%', step: 1, pct: true },
   { k: 'nearestLotDist', unit: 'm', step: 0.5 },
+  { k: 'outlineGapMax', unit: 'm', step: 1 },
   { k: 'simplifyTol', unit: 'm', step: 0.005 },
   { k: 'duplicateIoU', unit: '', step: 0.01 },
 ];

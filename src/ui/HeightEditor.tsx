@@ -2,6 +2,8 @@
 import { useMemo, useState } from 'preact/hooks';
 import { fmt, t } from '../i18n';
 import { exportHeightsCsv, importHeightsCsv } from '../io/heightsCsv';
+import { GeoHeightsError, isGeoFile, readGeoFile, type GeoFeature } from '../io/heightsGeo';
+import { GeoHeightsDialog } from './GeoHeightsDialog';
 import type { CleanResult } from '../model/types';
 import {
   applyHeight,
@@ -27,6 +29,7 @@ export function HeightEditor({ r }: { r: CleanResult }) {
   const mode = inputMode.value;
   const s = heightSettings.value;
   const [msg, setMsg] = useState<string | null>(null);
+  const [geo, setGeo] = useState<{ name: string; feats: GeoFeature[] } | null>(null);
   // The field shows what the user typed for the current selection+mode, else the selection's
   // common value. Derived during render (no effect), so typing is never overwritten.
   const key = `${mode}|${sel.join(',')}`;
@@ -201,11 +204,24 @@ export function HeightEditor({ r }: { r: CleanResult }) {
           id="heights-csv"
           class="visually-hidden"
           type="file"
-          accept=".csv,text/csv"
+          accept=".csv,.geojson,.json,text/csv,application/geo+json,application/json"
           onChange={async (e) => {
-            const f = (e.currentTarget as HTMLInputElement).files?.[0];
+            // read the input before awaiting: currentTarget is null afterwards
+            const input = e.currentTarget as HTMLInputElement;
+            const f = input.files?.[0];
             if (!f) return;
-            const res = importHeightsCsv(await f.text(), r);
+            const text = await f.text();
+            input.value = '';
+            // a GIS export of the buildings: match by location (the dialog picks the field)
+            if (isGeoFile(f.name, text)) {
+              try {
+                setGeo({ name: f.name, feats: readGeoFile(f.name, text) });
+              } catch (err) {
+                setMsg(t(err instanceof GeoHeightsError ? err.message : 'heightsGeo.badFile'));
+              }
+              return;
+            }
+            const res = importHeightsCsv(text, r);
             applyMany(res.items);
             setMsg(
               t('heights.imported', {
@@ -215,10 +231,20 @@ export function HeightEditor({ r }: { r: CleanResult }) {
                 invalid: res.invalid,
               }),
             );
-            (e.currentTarget as HTMLInputElement).value = '';
+            input.value = '';
           }}
         />
       </div>
+      {geo && (
+        <GeoHeightsDialog
+          {...geo}
+          r={r}
+          onDone={(m) => {
+            setGeo(null);
+            if (m) setMsg(m);
+          }}
+        />
+      )}
       {msg && (
         <p class="small muted" role="status">
           {msg}

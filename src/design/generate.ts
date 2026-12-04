@@ -12,7 +12,14 @@ import {
   type MPoly,
 } from '../geom/jsts';
 import { distToSegment } from '../geom/ring';
-import { lotSetbackSlicing, planLot, type DesignParams, type LotPlan, type Slicing } from './params';
+import {
+  lotSetbackSlicing,
+  planLot,
+  type DesignParams,
+  type LotPlan,
+  type Slicing,
+  isEdited,
+} from './params';
 
 export {
   DEFAULT_DESIGN,
@@ -244,6 +251,8 @@ export function generate(lots: DesignLot[], p: DesignParams): ProposalBuilding[]
   const anySetback = lots.some((l) => lotSetbackSlicing(p, l.id).frontSetback > 0);
   const outlines = anySetback ? blockOutlines(lots.map((l) => l.geom)) : undefined;
   for (const lot of lots) {
+    // lots the proposal does not change keep their existing buildings (applied with the scenario)
+    if (!isEdited(p, lot.id)) continue;
     const plan = planLot(lot.id, p);
     if (plan.L === 0 || plan.g === 0) continue;
     const fp = footprint(lot.geom, plan.g, lotSetbackSlicing(p, lot.id), outlines);

@@ -7,10 +7,15 @@ import { proposalToDxf, proposalToGeoJson } from '../io/exportProposal';
 import type { CleanResult } from '../model/types';
 import { baseIndicators, focused, heightSettings, indicators } from '../store/analysis';
 import { busy, scenario } from '../store/app';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useMemo, useRef } from 'preact/hooks';
+import { adjacentLots, designNeighbours } from '../design/adjacency';
 import {
   fitLot,
+  designLotIds,
+  isEdited,
   lotDefaults,
+  membersOf,
+  mergedId,
   lotRanges,
   planIsland,
   withFsi,
@@ -26,6 +31,8 @@ import {
   exportEpsg,
   generateProposal,
   loadProposalParams,
+  mergeDesignLots,
+  unmergeDesignLot,
   proposals,
   setActive,
   setDesignParams,
@@ -173,7 +180,47 @@ const lotShort = (s: LotSettings) =>
   t('design.lotShort', { g: fmt(s.gsi, 2), l: s.L, f: fmt(s.gsi * s.L, 2) });
 
 /** Specific settings of the selected lot (nested under the island settings). */
-function LotPanel({ lotId, p }: { lotId: string; p: DesignParams }) {
+/** Merge the selected lot with a neighbour, or undo its merge. */
+function MergePanel({ lotId, neighbours }: { lotId: string; neighbours: string[] }) {
+  const merged = lotId.includes('+');
+  return (
+    <div class="merge-set">
+      <p class="small">
+        <strong>{t('design.mergeTitle')}</strong>
+      </p>
+      {merged && (
+        <p class="small">
+          {t('design.mergedOf', { lots: membersOf(lotId).join(', ') })}{' '}
+          <button class="btn small ghost" onClick={() => unmergeDesignLot(lotId)}>
+            {t('design.unmerge')}
+          </button>
+        </p>
+      )}
+      {neighbours.length > 0 ? (
+        <div class="row small">
+          {neighbours.map((n) => (
+            <button
+              key={n}
+              class="btn small"
+              onClick={() => {
+                mergeDesignLots(lotId, n);
+                focused.value = mergedId([...membersOf(lotId), ...membersOf(n)]);
+              }}
+              title={t('design.mergeWith', { lot: n })}
+            >
+              + {n}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p class="small muted">{t('design.noNeighbours')}</p>
+      )}
+      <p class="small muted">{t('design.mergeNote')}</p>
+    </div>
+  );
+}
+
+function LotPanel({ lotId, p, neighbours }: { lotId: string; p: DesignParams; neighbours: string[] }) {
   const own = p.lots[lotId] ? fitLot(p.lots[lotId], p) : null;
   const range = lotRanges(p);
   const isl = planIsland(p);
@@ -191,7 +238,9 @@ function LotPanel({ lotId, p }: { lotId: string; p: DesignParams }) {
       </label>
       {!own && (
         <p class="small muted">
-          {t('design.lotFollows', { g: fmt(isl.g, 2), l: isl.L, f: fmt(isl.fsi, 2) })}
+          {p.keepOthers && !lotId.includes('+')
+            ? t('design.lotKeeps')
+            : t('design.lotFollows', { g: fmt(isl.g, 2), l: isl.L, f: fmt(isl.fsi, 2) })}
         </p>
       )}
       {own && (
@@ -240,6 +289,7 @@ function LotPanel({ lotId, p }: { lotId: string; p: DesignParams }) {
           </p>
         </div>
       )}
+      <MergePanel lotId={lotId} neighbours={neighbours} />
     </fieldset>
   );
 }
@@ -250,7 +300,7 @@ export function DesignPanel({ r }: { r: CleanResult }) {
   const islandId = f?.startsWith('I')
     ? f
     : f?.startsWith('L')
-      ? (r.lots.find((l) => l.id === f)?.islandId ?? null)
+      ? (r.lots.find((l) => l.id === membersOf(f)[0])?.islandId ?? null)
       : null;
   const props = proposals.value.filter((x) => x.islandId === islandId);
   const activeId = islandId ? (activeProposals.value[islandId] ?? null) : null;
@@ -260,8 +310,13 @@ export function DesignPanel({ r }: { r: CleanResult }) {
   const islandLotIds = islandId ? r.lots.filter((l) => l.islandId === islandId).map((l) => l.id) : [];
   const nLots = islandLotIds.length;
   const ftf = heightSettings.value.floorToFloor;
-  const lotId = f?.startsWith('L') && islandLotIds.includes(f) ? f : null;
-  const specific = islandLotIds.filter((id) => p.lots[id]);
+  // the island's lots as the design sees them: merged groups in place of their members
+  const designIds = designLotIds(islandLotIds, p.merges);
+  const toDesignId = (id: string) => designIds.find((d) => membersOf(d).includes(id)) ?? id;
+  const lotId =
+    f?.startsWith('L') && islandLotIds.includes(membersOf(f)[0]!) ? toDesignId(membersOf(f)[0]!) : null;
+  const specific = designIds.filter((id) => p.lots[id]);
+  const adj = useMemo(() => adjacentLots(r.lots.filter((l) => l.islandId === islandId)), [r, islandId]);
 
   // the panel shows the settings of the island's active proposal when the island is picked
   const loaded = useRef<string | null>(null);
@@ -347,7 +402,7 @@ export function DesignPanel({ r }: { r: CleanResult }) {
             <p class="small muted">{t('slicing.note')}</p>
           </div>
 
-          {lotId && <LotPanel lotId={lotId} p={p} />}
+          {lotId && <LotPanel lotId={lotId} p={p} neighbours={designNeighbours(lotId, adj, toDesignId)} />}
           {!lotId && islandId && <p class="small muted">{t('design.pickLot')}</p>}
           {specific.length > 0 && (
             <div class="overrides">
@@ -373,6 +428,34 @@ export function DesignPanel({ r }: { r: CleanResult }) {
                 ))}
               </ul>
             </div>
+          )}
+        </fieldset>
+        <fieldset class="mode small keep-others">
+          <legend>{t('design.othersTitle')}</legend>
+          <label class="inline">
+            <input
+              type="radio"
+              name="keep-others"
+              checked={!p.keepOthers}
+              onChange={() => setDesignParams({ keepOthers: false })}
+            />
+            {t('design.othersIsland')}
+          </label>
+          <label class="inline">
+            <input
+              type="radio"
+              name="keep-others"
+              checked={p.keepOthers}
+              onChange={() => setDesignParams({ keepOthers: true })}
+            />
+            {t('design.othersExisting')}
+          </label>
+          {p.keepOthers && islandId && (
+            <p class={designIds.some((id) => isEdited(p, id)) ? 'muted' : 'warn-text'}>
+              {designIds.some((id) => isEdited(p, id))
+                ? t('design.othersEdited', { lots: designIds.filter((id) => isEdited(p, id)).join(', ') })
+                : t('design.othersNone')}
+            </p>
           )}
         </fieldset>
         <div class="row">
@@ -437,6 +520,7 @@ export function DesignPanel({ r }: { r: CleanResult }) {
                   {` · ${slicingShort(x.params.slicing)}`}
                   {Object.keys(x.params.lots).length > 0 &&
                     ` · ${t('design.specificCount', { n: Object.keys(x.params.lots).length })}`}
+                  {x.params.keepOthers && ` · ${t('design.othersShort')}`}
                 </div>
               </li>
             ))}

@@ -1181,6 +1181,7 @@ fieldset.lot-set {
 }
 .lot-fields,
 .slicing-set,
+.merge-set,
 .slicing {
   display: grid;
   gap: 0.3rem;
@@ -1217,4 +1218,17 @@ fieldset.lot-set {
   .app-header .brand {
     min-width: 0;
   }
+}
+
+/* design tool: what happens to the lots without specific settings (one option per line) */
+fieldset.keep-others {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.5rem 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.35rem 0.6rem 0.5rem;
+}
+fieldset.keep-others p {
+  margin: 0;
 }

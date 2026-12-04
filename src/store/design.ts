@@ -1,7 +1,14 @@
 // Design tool state (PROMPT §8): settings being edited (island + specific lots), proposals (several per
 // island, each with its own settings), active proposal per island.
 import { signal } from '@preact/signals';
-import { DEFAULT_DESIGN, forLots, type DesignParams, type LotSettings } from '../design/params';
+import {
+  DEFAULT_DESIGN,
+  forLots,
+  mergeLots,
+  unmergeLot,
+  type DesignParams,
+  type LotSettings,
+} from '../design/params';
 import type { Proposal } from '../design/scenario';
 import { translate, lang } from '../i18n';
 import { pipeline } from '../worker/client';
@@ -18,6 +25,14 @@ export function setDesignParams(p: Partial<DesignParams>) {
   designParams.value = { ...designParams.value, ...p };
 }
 
+/** Merge two lots of the design (lots or merged groups), or undo a merge. */
+export function mergeDesignLots(a: string, b: string) {
+  designParams.value = mergeLots(designParams.value, a, b);
+}
+export function unmergeDesignLot(id: string) {
+  designParams.value = unmergeLot(designParams.value, id);
+}
+
 /** Specific settings of a lot: set, or remove with null (the lot follows the island again). */
 export function setLotSettings(lotId: string, s: LotSettings | null) {
   const lots = { ...designParams.value.lots };
@@ -31,9 +46,17 @@ export function setLotSettings(lotId: string, s: LotSettings | null) {
  * the panel's settings for the lots of that island (lots of other islands are kept).
  */
 export function loadProposalParams(p: Proposal, islandLotIds: Iterable<string>) {
+  const ids = new Set(islandLotIds);
   const lots = { ...designParams.value.lots };
-  for (const id of islandLotIds) delete lots[id];
-  designParams.value = { ...p.params, slicing: { ...p.params.slicing }, lots: { ...lots, ...p.params.lots } };
+  for (const id of Object.keys(lots)) if (id.split('+').some((x) => ids.has(x))) delete lots[id];
+  // merges of other islands are kept; this island's come from the proposal
+  const merges = designParams.value.merges.filter((g) => !g.some((x) => ids.has(x)));
+  designParams.value = {
+    ...p.params,
+    slicing: { ...p.params.slicing },
+    lots: { ...lots, ...p.params.lots },
+    merges: [...merges, ...p.params.merges.map((g) => [...g])],
+  };
 }
 
 /** Generate a new proposal for the island, or (with `replaceId`) update that proposal in place. */
@@ -53,7 +76,8 @@ export async function generateProposal(islandId: string, islandLotIds: string[],
           ? {
               ...x,
               params,
-              buildings: r.data,
+              buildings: r.data.buildings,
+              lots: r.data.lots,
               createdAt: new Date().toISOString(),
             }
           : x,
@@ -68,7 +92,8 @@ export async function generateProposal(islandId: string, islandLotIds: string[],
       name: translate(lang.value, 'design.proposalN', { island: islandId, n }),
       islandId,
       params,
-      buildings: r.data,
+      buildings: r.data.buildings,
+      lots: r.data.lots,
       createdAt: new Date().toISOString(),
     };
     proposals.value = [...proposals.value, p];
